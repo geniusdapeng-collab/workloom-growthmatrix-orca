@@ -1,0 +1,121 @@
+# 叙事片管线 · fusion-design §4
+# 每步 = Quest 任务卡；断点续跑继承 dsh replay；每步产物写 biz_events 五元事件
+quest: narrative-film
+name: 叙事片管线
+version: v1
+description: 新生成先走需求与预生产授权；成功渲染镜头按真实task/字节直接后期，无源片品质二检；请求调色字幕配乐交付一次加工，默认原节目音，明确请求才配音；实际错误与返修来源保持
+steps:
+  - step_key: script
+    name: 剧本蓝图
+    owner: scriptwriter
+    outputs: [script_blueprint]
+  - step_key: scene
+    name: 场景设计
+    owner: scene-designer
+    outputs: [scene_card]
+  - step_key: opening
+    name: 片头设计
+    owner: opening-designer
+    outputs: [shot_card]            # 片头 30 字段卡（25+5 专属）
+  - step_key: visual
+    name: 视觉语言设计
+    owner: visual-director
+    outputs: [shot_card]
+  - step_key: audio
+    name: 音频设计
+    owner: audio-designer
+    outputs: [shot_card]
+  - step_key: continuity
+    name: 连贯性导演评审
+    owner: continuity-reviewer
+    outputs: [review_report]        # 6 问评审 + 5 维评分，硬阻断直接打回
+  - step_key: prompt-fuse
+    name: 逐镜提示词融合
+    owner: prompt-fuser
+    outputs: [prompt_package]
+  - step_key: field-check
+    name: 字段质检与修复
+    owner: field-inspector
+    outputs: [prompt_package]       # 25/30 字段规则+LLM 混合质检
+  - step_key: g6-prompt-confirm
+    name: 提示词审核
+    owner: director
+    gate: G6
+    outputs: [prompt_package]       # 含导演评分报告的审批卡
+  - step_key: micromotion
+    name: 微动作增强
+    owner: micromotion-stylist
+    outputs: [prompt_package]       # 5 路流水线：面部/身体/眼神/呼吸/融合
+  - step_key: portrait
+    name: 定妆照制作
+    owner: portrait-artist
+    outputs: [portrait_set]
+  - step_key: g5-portrait-confirm
+    name: 定妆照确认
+    owner: director
+    gate: G5
+    outputs: [portrait_set]
+  - step_key: g7-preproduction
+    name: 预生产最终确认
+    owner: director
+    gate: G7
+    outputs: [video_project]
+  - step_key: render-script
+    name: 渲染脚本生成入 CMS
+    owner: render-operator
+    outputs: [render_script]        # MD 正文 + 25/30 字段 JSON + 字符数校验快照，v1 起版本链
+  - step_key: material-generate
+    name: 真实素材 → 构建视频场景（素材只作实景依据）
+    owner: render-operator
+    gate: G-MAT1                    # 素材用途门：用途声明 + 生成溯源 + 非静态直出 + **场景构建（非参考图复刻）**一票否决
+    outputs: [render_job, video_asset]   # 真实实拍素材只作**实景依据**（reference_image，不作 first_frame）：
+                                         # 由生成模型构建**完整视频场景**（自有机位/视差/环境运动），
+                                         # **严禁把素材当镜头直接入时间线**，也**严禁把参考图做成"被推动的照片"**
+                                         # （产品所有者 2026-09-25 三轮口径：素材是场景参考，成片必须是视频）
+  - step_key: g8-render-submit
+    name: 渲染提交审批
+    owner: director
+    gate: G8
+    outputs: [render_job]
+  - step_key: render
+    name: Seedance 渲染与回填
+    owner: render-operator
+    outputs: [render_job, video_asset]
+  - step_key: post
+    name: 后期合成
+    owner: post-editor
+    outputs: [final_video]
+  - step_key: color
+    name: 成片调色
+    owner: colorist
+    outputs: [color_report, final_video]   # 对母版只调一次；平台变体/二剪变体从已调色母版派生，不重复调色
+  - step_key: subtitle
+    name: 标题字幕制作
+    owner: subtitle-stylist
+    outputs: [subtitle_track, subtitle_report, final_video]   # 请求字体/样式/事件实际加工一次，无默认可读性/墨迹/安全区/可现度品质闸；旁挂优先，母版不烧字，软轨实际copy，明确硬字幕另存副本
+  - step_key: voice
+    name: 原节目音默认保留（明确请求时配音）
+    owner: voice-artist
+    outputs: [voice_track, voice_report, final_video]   # 默认成功源片原节目音直接使用，不自动 ASR/TTS/克隆或品质重配音；明确请求配音才实际加工，授权/隐私/源字节保持
+  - step_key: bgm
+    name: 成片配乐
+    owner: bgm-composer
+    outputs: [bgm_track, bgm_report, final_video]   # 原节目音默认接受；请求配方混音一次，有限时间轴，未审艺术声音品质null，当前成片实际响度/真峰值默认report；显式分轨权限字节照验
+  - step_key: deliver
+    name: 多风格交付包
+    owner: post-editor
+    gate: G-DLV1                  # 实际所请求变体缺产物失败；单变体可交付，无默认像素/音轨/封面差异品质闸
+    outputs: [delivery_package, final_video, subtitle_track]   # 干净母版/请求变体/字幕/封面/文案/清单/工程实际交付；HD/UHD按真实scale-pad画布导出，不强制模型增强；成功原镜头复用，后期本地成本如实记账
+  - step_key: post-quality
+    name: 交付前后期技术质检
+    owner: post-quality-inspector
+    outputs: [qa_report]
+    note: 重新读取当前媒体与真实加工链；失败仅本地返修，技术状态与艺术审片分别记录
+  - step_key: archive
+    name: 成片入库
+    owner: post-editor
+    outputs: [final_video, video_asset]
+  - step_key: revise
+    name: 返修闭环（反馈 → 分诊 → 本地重合成）
+    owner: post-editor
+    outputs: [revision_report, delivery_package]   # 变更影响分析 → 层增量重合成（不重新生成镜头）；点名到画面内容才走 G8 人审 + 只重跑点名镜头；复用带 sha256 证据（G-DLV4/G-DLV5/G-DLV7）

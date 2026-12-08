@@ -1,0 +1,224 @@
+{
+  "schemaVersion": "workloom.bundle/v1",
+  "name": "@workloom/hotel",
+  "version": "3.4.0",
+  "workloom": {
+    "industry": "hotel",
+    "displayName": "WorkLoom 酒店行业版",
+    "description": "酒店经营依赖候选包：酒店数字员工、围栏、技能、经营对象与服务前台投影；由获客增长主包按精确版本组合。",
+    "status": "candidate",
+    "owner": "WorkLoom 酒店产品组",
+    "example": false,
+    "compatibility": {
+      "base": ">=0.1.0 <1.0.0",
+      "ui": ">=0.1.0 <1.0.0",
+      "contract": "2.0.0"
+    },
+    "provides": {
+      "presets": [
+        "presets/pricing-agent.yml",
+        "presets/review-agent.yml",
+        "presets/reconcile-agent.yml",
+        "presets/inspection-agent.yml",
+        "presets/content-agent.yml",
+        "presets/competitor-agent.yml",
+        "presets/desktop-agent.yml",
+        "presets/frontdesk-agent.yml",
+        "presets/housekeeper-agent.yml",
+        "presets/phone-agent.yml",
+        "presets/owner-cockpit.yml",
+        "presets/ai-receptionist.yml",
+        "presets/coupon-operator.yml",
+        "presets/guest-success.yml",
+        "presets/channel-watcher.yml",
+        "presets/company-ceo.yml"
+      ],
+      "fences": [
+        "fences/hotel-baseline.yml",
+        "fences/patches/audit-only-patch.yml",
+        "fences/patches/low-star-single-patch.yml",
+        "fences/patches/homestay-patch.yml",
+        "fences/patches/unmanned-patch.yml"
+      ],
+      "skills": [
+        "skills/fast-scan/SKILL.md",
+        "skills/revenue-manager/SKILL.md",
+        "skills/review-crisis/SKILL.md",
+        "skills/channel-reconciler/SKILL.md",
+        "skills/inspection-suite/SKILL.md",
+        "skills/night-audit-suite/SKILL.md",
+        "skills/checkin-checkout/SKILL.md",
+        "skills/customer-service/SKILL.md",
+        "skills/content-marketing/SKILL.md",
+        "skills/retention-manager/SKILL.md",
+        "skills/inventory-procurement/SKILL.md",
+        "skills/staff-scheduler/SKILL.md",
+        "skills/safety-compliance/SKILL.md",
+        "skills/finance-reporting/SKILL.md",
+        "skills/morning-briefing/SKILL.md",
+        "skills/handover-manager/SKILL.md",
+        "skills/pricing-matrix/SKILL.md",
+        "skills/review-asset-mining/SKILL.md",
+        "skills/room-service-dispatch/SKILL.md",
+        "skills/maintenance-dispatch/SKILL.md",
+        "skills/ai-live-assistant/SKILL.md",
+        "skills/ota-operations/SKILL.md",
+        "skills/guest-profile-crm/SKILL.md",
+        "skills/phone-concierge/SKILL.md",
+        "skills/overbooking-parity-guard/SKILL.md",
+        "skills/incident-postmortem/SKILL.md",
+        "skills/lead-concierge/SKILL.md",
+        "skills/coupon-ops/SKILL.md",
+        "skills/hotel-geo-content/SKILL.md",
+        "skills/intent-radar/SKILL.md"
+      ],
+      "schemas": [
+        "schemas/objects.json",
+        "schemas/stages.json",
+        "schemas/archive.schema.json"
+      ],
+      "ui": [
+        "ui/cases.json"
+      ],
+      "serviceFront": [],
+      "seeds": [],
+      "pipelines": [
+        "pipelines/hotel-acquisition-loop.yml"
+      ],
+      "library": [],
+      "segmentDefaults": [
+        "segment-defaults.yml"
+      ],
+      "connectors": [
+        "connectors/connectors.json"
+      ],
+      "modelPolicy": "model-policy.yml",
+      "evalQuestions": "eval/questions.json"
+    },
+    "ui": {
+      "schemaVersion": "workloom.bundle.ui/v1",
+      "terminology": {},
+      "navigation": {
+        "slots": []
+      },
+      "home": {
+        "widgets": []
+      },
+      "welcome": {
+        "system": [
+          "酒店经营能力已作为获客增长系统的精确版本依赖装配。"
+        ],
+        "keywords": [
+          "住客服务",
+          "房价管理",
+          "渠道对账",
+          "门店经营"
+        ]
+      },
+      "objects": [
+        "住客诉求",
+        "客房任务",
+        "房价策略",
+        "渠道账单"
+      ],
+      "workflows": [
+        "住客服务",
+        "客房协同",
+        "收益管理",
+        "渠道对账"
+      ],
+      "serviceFront": {
+        "enabled": true,
+        "identityPolicy": "order-proof",
+        "adapterId": "hotel.service-front-v1",
+        "tabs": [
+          "对话",
+          "服务",
+          "工单",
+          "消息",
+          "我的"
+        ],
+        "services": [
+          "查订单",
+          "送物服务",
+          "维修报修"
+        ]
+      },
+      "inspection": {
+        "enabled": true,
+        "adapterId": "hotel.inspection-v1"
+      },
+      "theme": {
+        "brand": {}
+      },
+      "permissions": [],
+      "experiments": []
+    }
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "digest": "c4f904da8812e24b0458f522a70f257e0b01ca73d31efa25e9266e9b31f1f3a8",
+    "assets": {
+      "connectors/connectors.json": "da242e8b9584c76bd95a5de798983fd6d8a401590f34944c64c5dd0eae86b863",
+      "eval/questions.json": "072a979d79275ca4c57e84e59f9c802d802c9386fabc54fbc3af823e4589ce13",
+      "fences/hotel-baseline.yml": "667466baa8f484c2ff06125541e557185a51729101847caf1a7850fb7d49a3cd",
+      "fences/patches/audit-only-patch.yml": "e7ebd45e0841ebbe4cabb864b8286aa0e14d3026df3ff95f385eb8d7784b6522",
+      "fences/patches/homestay-patch.yml": "64b1b4cdca3f3a962237c9e64d791527eae86a3b39e5dae5d68a653b7d44eeb9",
+      "fences/patches/low-star-single-patch.yml": "0c66b5e8df8f6ec7ec7133cce8106e191ceff36cfe4f2763fdf3e430e710738b",
+      "fences/patches/unmanned-patch.yml": "67bd0caa242c9ae9e74133dab6b641a372b13ec2780b83aee2846c2437d22bf4",
+      "model-policy.yml": "dad3e661ad3068caf442bf0774e58d8989996c0a10c7047b923571ca416f3871",
+      "pipelines/hotel-acquisition-loop.yml": "dcd9fc231f053428febb9b7f7f5b0d25e033ef4eb905002e722220abfc0a0773",
+      "presets/ai-receptionist.yml": "1782565655f1d47889ba50baa261f75f0b8cf9fd07780629bf234b98b694e38a",
+      "presets/channel-watcher.yml": "a029c6d3b7c01ec8d8821835d46ecfe6dbbc5070e07141862da7e6aa0ef367a0",
+      "presets/company-ceo.yml": "92ef2e7229ed7777862066e672f3c1d4f3076465689de58f5161d18833936612",
+      "presets/competitor-agent.yml": "7481c3aeb736c778d25a8ab5f0051af28b6de1ca8fb442abd544c15458b0bb65",
+      "presets/content-agent.yml": "ac292f561655411afc4afb99e46d0094bc8457f2ece715b65f708c2b4b6a4370",
+      "presets/coupon-operator.yml": "5a27a9ef4d084d5271936c619abd0a2bfcb11b5d8cb8a4e016aac3a6c5ecc50c",
+      "presets/desktop-agent.yml": "55b3197cafe26ec5bc8c887fc814c10d643b53ddd808b8525dc2f8f194bb0eb8",
+      "presets/frontdesk-agent.yml": "e3ce58c6f727138e75b618bbd9c01e746d2562407d7ce89ab2492ebb8acfa169",
+      "presets/guest-success.yml": "9e6225608a450909cebf65d5fe92e0f22cdb8a052c5f6104b1025e2a31c8211a",
+      "presets/housekeeper-agent.yml": "c6508f19a5bfc100d5788b3e3d47a70ad541d3030e5169bbb21929b7baaf7e5f",
+      "presets/inspection-agent.yml": "cc02af0732c8efafee4444b8572d35f141a12db9d5685e28439e29c809d53017",
+      "presets/owner-cockpit.yml": "0b3e887b62ab544b26e3b8217f0176cb721d732d376cb74d1be24301cc719e82",
+      "presets/phone-agent.yml": "2d2efa592626ca5314a8768cad8dc534e3f5c34bd25e05926db192a022b58084",
+      "presets/pricing-agent.yml": "8ea9c9b0dca09dfc4d1f79a601934b128631060a082fe9f6b84913c0b5b733a8",
+      "presets/reconcile-agent.yml": "c9f854d64a1d297eb3643c5d7a61ed4b42c48a37d8c3bff23e0b2fabb0e7fc69",
+      "presets/review-agent.yml": "cc1c6b087f7b1e593b3951f2d56565a3a8b820a221d4742bea82439740061834",
+      "schemas/archive.schema.json": "fd35d52bee183ffc77652ba9c2e09b865ccc2148319d30bbb3f895adaf092991",
+      "schemas/objects.json": "86941adfb165081444b755b66244536418c7177eec8304cdc025c3fba2501e97",
+      "schemas/stages.json": "a5ab6830c3c2bc22d7661f168c0a21447b675df2d65feb3a30eeb5c4acad9118",
+      "segment-defaults.yml": "437e7df6f4ee30c906d4b7f4d2cbb86221b3c50851f35204857d4e55236ff049",
+      "skills/ai-live-assistant/SKILL.md": "76db679a8a2eec3d6a90c9ef52b5ad28ed626e7ce6b8ff514d67cc0e2263b677",
+      "skills/channel-reconciler/SKILL.md": "c142851ede919e10b4cf2535018a8877fdcca7e5bfad12e14580ef9fb7ffba24",
+      "skills/checkin-checkout/SKILL.md": "f3257fe405a5bc49d9f65023b3dbe6d001dd42d2679a7dc78dc5bbf8df0003e0",
+      "skills/content-marketing/SKILL.md": "bf3aaa47157dd1675dd81e9b1e1266bc2a681d94f2c183fad345688ab603f1d9",
+      "skills/coupon-ops/SKILL.md": "3e8ac2205791613f4ce62e90e593cdecba18e8a21350731ad81e5c32a25a9dcd",
+      "skills/customer-service/SKILL.md": "9221fdec533d4022cef6cc97180fe522891410e6c47446651dd12a84ede1c0b9",
+      "skills/fast-scan/SKILL.md": "fc08232b528899645552b58dc548903a238db8e4f56bbccef833f367eab909a8",
+      "skills/finance-reporting/SKILL.md": "d45992fe702db111e5b919c8a057d18463c3bfe99e66a528716d2503a5dc4056",
+      "skills/guest-profile-crm/SKILL.md": "a968b2c2d5ddf3a4bdeed4af41759c7efc5d572ff40df344d8a29a352f8254ce",
+      "skills/handover-manager/SKILL.md": "c28d5fcb1ab652bb1503a00719b3d926b6568efe53d0cc12798d33874bdd243a",
+      "skills/hotel-geo-content/SKILL.md": "ac44a353e1dcc33ccc1e2474c3bcc6b665e45c63b327777f8cfe80e96b7eabe2",
+      "skills/incident-postmortem/SKILL.md": "e5fd726c4d91a5c71a339c206649040575cde45b7b5bc4ea357fdf4aa62306b4",
+      "skills/inspection-suite/SKILL.md": "f445821a87ed9b60562eebd8555d8b9a3bbeef196f39f8357ddd210e18ca837f",
+      "skills/intent-radar/SKILL.md": "9d427e9c5742aa869cc672af65d05e0a53c0a36d14063a14c221373ad91653e4",
+      "skills/inventory-procurement/SKILL.md": "e743f4c778d482c5290ba2235dc3af78eb12fe8960f47587e40272c50558f5e2",
+      "skills/lead-concierge/SKILL.md": "308d4294937269644f731ff1b5052495674984a73841a3608fd2c47885a332b1",
+      "skills/maintenance-dispatch/SKILL.md": "118a3dae3f1d813577fefb806b2a05949d19063dded929dee15317782e7dd124",
+      "skills/morning-briefing/SKILL.md": "3a5359688de1dba258029a8fe2a76136df15646ce605a79e794938a920d73b8c",
+      "skills/night-audit-suite/SKILL.md": "a224e3eb717af837bd3b762527563284a97c4259808b6a52a8d046e4b6c769e5",
+      "skills/ota-operations/SKILL.md": "8db09922be22b0dced91ca1613609f3ec52b16d9e394b010ce38bcdb78cb420d",
+      "skills/overbooking-parity-guard/SKILL.md": "c2591434e1336c0e0687e5ddf9b1e933b36737b37c74efa514c1a48ba2870659",
+      "skills/phone-concierge/SKILL.md": "c1d66e536cd4b1e6f692ad676c1c3214f663a12bde3f428ed8e45e86498649b4",
+      "skills/pricing-matrix/SKILL.md": "e0448060821ae533c7a06cc3f49bca402e9cfd24d4406604df601744893fbf5b",
+      "skills/retention-manager/SKILL.md": "d99ba695d6cf416254dacecdd4a0a2eec77107f9db3636cda9b946d75791f704",
+      "skills/revenue-manager/SKILL.md": "bd2abf25d8482425493f78cd50e06a9cdfa41a0a768d37e2188388cd846a1631",
+      "skills/review-asset-mining/SKILL.md": "18c8ff347b51ba279fa2573ac619475ef58e180098ef4601a524f9b7c2db016f",
+      "skills/review-crisis/SKILL.md": "32dc7ebf0a788683bae4c38b700c34ec731c7dcdeb68242cdd65caeb605e443b",
+      "skills/room-service-dispatch/SKILL.md": "340e08ac8223cdb8f5b7f476beca147f078e732051044c5d6d77c9a86f16d611",
+      "skills/safety-compliance/SKILL.md": "65d85f4ffddee27c50b46adaed5d8d5f9d631bd639f42aec7af9cb1b412a583d",
+      "skills/staff-scheduler/SKILL.md": "f8e76d6db7b0514b4036be3761dd8d3a17ad09532a2788f656d7ae06ff9da3ba",
+      "ui/cases.json": "0b15be28bd6075223d1bce1396ca53653b851b575de2ce89ad1ae820f4baae52"
+    }
+  }
+}

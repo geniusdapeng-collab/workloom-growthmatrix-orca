@@ -1,0 +1,30 @@
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { workloomProductVite } from "../../scripts/vite-product.mjs";
+
+const product = workloomProductVite("B 端工作台");
+
+// A6：vite proxy 转发 /trpc → server（总纲 §2.4 前后端交互）
+// W2：preview 同口径代理（桌面发行版以 vite preview 静态服务 dist）
+const trpcProxy = {
+  target: `http://localhost:${Number(process.env.SERVER_PORT ?? 9640)}`,
+  changeOrigin: true,
+};
+// 媒资库的播放/缩略图/上传走 `/media/*`（服务端签名鉴权），设备同步走 `/sync/media/*`。
+// 不代理时请求会打回 Vite 自身，SPA 回退把 404 伪装成 200 的 index.html，播放器静默失败。
+const mediaProxy = { ...trpcProxy };
+export default defineConfig({
+  define: product.define,
+  plugins: [product.plugin, react(), tailwindcss()],
+  server: {
+    port: Number(process.env.WEB_PORT ?? 4540),
+    // /health 同代理：前端「环境守门员」（BackendGate）经此探测后端就绪态，
+    // 覆盖第三方工具只起 web 不起 server 的首启场景
+    proxy: { "/trpc": trpcProxy, "/health": trpcProxy, "/api": trpcProxy, "/media": mediaProxy, "/sync": mediaProxy },
+  },
+  preview: {
+    port: Number(process.env.WEB_PORT ?? 4540),
+    proxy: { "/trpc": trpcProxy, "/health": trpcProxy, "/api": trpcProxy, "/media": mediaProxy, "/sync": mediaProxy },
+  },
+});
