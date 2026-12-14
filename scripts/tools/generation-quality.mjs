@@ -256,6 +256,46 @@ export async function inspectGenerationManifest({ root, manifest, bins, phase = 
     extra.push({ kind: `proof:${index}:descriptor`, hard: true, ok: document.id === proof.id && document.stage === proof.stage
       && JSON.stringify(document.outputs) === JSON.stringify((proof.outputs ?? []).map(({ media, sourcePath, ...row }) => row)) });
   }
+  const lookup = id => documents.find(row => row.proof.id === id)?.document;
+  const asset = id => contract.artifacts.find(item => item.id === id);
+  const cover = asset('cover:master'), master = asset('master');
+  const render = lookup('cover'), intro = lookup('cover-intro');
+  if (cover || render) {
+    const design = render?.execution?.design;
+    extra.push({ kind: 'cover:recipe', hard: true, ok: !!cover && render?.stage === 'cover'
+      && design?.schema === 'matrix.cover/v1' && typeof design.title === 'string' && !!design.title.trim()
+      && design.sourceSha256 === render.inputs?.[0]?.sha256 && hashJson(design) === render.inputs?.[1]?.sha256
+      && JSON.stringify(design.canvas) === JSON.stringify(cover.resolution)
+      && design.platform === render.execution.coverPlatform?.id && render.execution.sha256 === cover.sha256
+      && render.outputs?.[0]?.sha256 === cover.sha256 && render.execution.requestedAt === render.execution.at
+      && render.execution.text === [design.title, design.subtitle].filter(Boolean).join(' / ') });
+  }
+  if (intro || asset('cover-intro') || master?.requiredStages?.includes('cover') || render?.execution?.design?.prepend) {
+    const card = intro?.execution;
+    extra.push({ kind: 'cover:card', hard: true, ok: !!cover && intro?.stage === 'cover'
+      && card?.schema === 'matrix.cover-card/v1' && render?.execution?.design?.prepend === true
+      && intro.inputs?.[0]?.sha256 === cover.sha256 && card.coverSha256 === cover.sha256
+      && intro.inputs?.[1]?.sha256 === card.bodySha256 && intro.outputs?.[0]?.sha256 === master?.sha256
+      && card.outputSha256 === master?.sha256 && asset('cover-intro')?.sha256 === master?.sha256
+      && card.before?.videoFrames > 0 && card.coverFrames === Math.round(1.2 * master.fps)
+      && card.before.videoFrames + card.coverFrames === card.after?.videoFrames
+      && Math.abs(card.offsetSeconds - card.coverFrames / master.fps) < 1e-8
+      && card.delaySamples === (card.before.hasAudio ? Math.round(card.offsetSeconds * 48000) : 0) });
+    const sidecars = contract.artifacts.filter(row => row.media === 'subtitle');
+    if (sidecars.length) {
+      const shifted = lookup('cover-sidecars');
+      extra.push({ kind: 'cover:subtitle-clock', hard: true, ok: shifted?.stage === 'subtitles'
+        && shifted.inputs?.[0]?.sha256 === master?.sha256 && shifted.execution?.offsetSeconds === card?.offsetSeconds
+        && sidecars.every(row => shifted.outputs?.some(file => file.sha256 === row.sha256)) });
+    }
+  }
+  for (const id of contract.variantIds) {
+    const still = asset(`cover:${id}`), delegate = lookup(`variant-cover-${id}`);
+    if (still || delegate) extra.push({ kind: `cover:${id}:variant`, hard: true, ok: !!still
+      && delegate?.stage === 'cover' && delegate.parameters?.request?.variantId === id
+      && delegate.inputs?.[0]?.sha256 === asset(`variant:${id}`)?.sha256
+      && delegate.outputs?.[0]?.sha256 === still.sha256 && delegate.execution?.processorReport?.sha256 === still.sha256 });
+  }
   const duplicate = new Set();
   for (const artifact of contract.artifacts) {
     if (artifact.media === 'video') groups.resolution.push(artifact.id);

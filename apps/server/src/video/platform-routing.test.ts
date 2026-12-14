@@ -44,3 +44,22 @@ describe("服务端目标平台识别", () => {
     expect(intent).toContain("目标 3.5 字/秒、上限 4.2 字/秒");
   });
 });
+
+describe("通用成片使用本次交付画幅", () => {
+  it.each(["16:9", "9:16", "1:1"])("首轮和服务重新解析时都保留 %s", aspectRatio => {
+    const metadata = { brief: { platform: "通用", aspectRatio, productionRequirements: { speechPolicy: "none" } } };
+    const first = resolvePlatformForIntent("片外示例抖音", metadata);
+    const second = resolvePlatformForIntent("片外示例抖音", metadata, first.decision.id);
+    for (const result of [first, second]) {
+      expect(result.decision).toMatchObject({ id: "通用", source: "explicit", aspectRatio });
+      const body = appendPlatformGuidance("雨夜的海港", result.decision);
+      expect(body).toContain("画幅 " + aspectRatio);
+      expect(body).not.toMatch(/抖音|douyin|字\/秒|配音基础速率/);
+    }
+  });
+  it("未给平台但已指定横屏时不编造抖音，明示平台仍保留优先权", () => {
+    const metadata = { brief: { aspect_ratio: "16:9", productionRequirements: { nativeAudio: true } } };
+    expect(resolvePlatformForIntent("潮灯", metadata).decision).toMatchObject({ id: "通用", aspectRatio: "16:9", source: "default" });
+    expect(resolvePlatformForIntent("潮灯", metadata, "B站").decision).toMatchObject({ id: "bilibili" });
+  });
+});

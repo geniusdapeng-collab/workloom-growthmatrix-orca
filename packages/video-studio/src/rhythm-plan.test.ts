@@ -76,3 +76,37 @@ describe("source-bound editorial rhythm", () => {
     p.soundCues = [{ atSeconds: 0.5, kind: "impact", reason: "too loud", gainDb: 10 }]; expect(() => rhythmSfxPlacements(p)).toThrow(/RHYTHM_SOUND_PLAN_INVALID/);
   });
 });
+
+describe("measured editorial boundaries", () => {
+  it("checks each measured cut independently of the final total", () => {
+    const result = auditRhythmPlan(plan(), { actualDurationsSeconds: [0.53, 2.03, 2.96] });
+    expect(result.outputClock).toEqual({ cutTimesSeconds: [0.53, 2.56], totalSeconds: 5.52, peakDriftSeconds: 0.06 });
+    expect(result.issues.map(row => row.code)).toEqual(["RHYTHM_OUTPUT_CLOCK_DRIFT"]);
+    expect(result.pass).toBe(false);
+  });
+  it("catches stale beat references and verifies real cuts even if the plan matched", () => {
+    const p = plan(); p.beatToleranceSeconds = 0.01;
+    p.beatEvidence = { status: "measured", method: "onsets", sourceSha256: "b".repeat(64), beatTimesSeconds: [0.5, 2.5] };
+    p.segments[0]!.beatIndex = 0;
+    expect(codes(p, { actualDurationsSeconds: [0.52, 1.98, 3] })).toContain("RHYTHM_OUTPUT_BEAT_MISALIGNED");
+    p.segments[1]!.beatIndex = 0; p.segments[2]!.beatIndex = 1;
+    expect(codes(p)).toEqual(expect.arrayContaining(["RHYTHM_BEAT_ORDER", "RHYTHM_TERMINAL_BEAT"]));
+  });
+  it("counts overlapping protected ranges only once and keeps creative judgements advisory", () => {
+    const p = plan(), rest = p.segments[2]!;
+    rest.protectedRanges = ["first", "second"].map(reason => ({ inSeconds: 0, outSeconds: 2, kind: "speech", reason }));
+    expect(codes(p)).not.toContain("RHYTHM_BUSY_BREATH");
+    rest.protectedRanges.push({ inSeconds: 1.5, outSeconds: 3, kind: "action", reason: "reveal" });
+    p.segments.unshift(...[1, 2, 3].map(i => ({ ...p.segments[0]!, id: String(i) })));
+    p.segments[0]!.protectedRanges = [{ inSeconds: 1, outSeconds: 1.2, kind: "speech", reason: "word" },
+      { inSeconds: 1.1, outSeconds: 1.45, kind: "action", reason: "impact" }];
+    expect(codes(p)).toEqual(expect.arrayContaining(["RHYTHM_BUSY_BREATH", "RHYTHM_OVERLOADED_CUT", "RHYTHM_DENSE_RUN"]));
+    expect(auditRhythmPlan(p).pass).toBe(true);
+  });
+  it("rejects cues past the measured end and holes in measured data", () => {
+    const p = plan(); p.soundCues = [{ kind: "impact", atSeconds: 5.49, reason: "last hit" }];
+    expect(codes(p, { actualDurationsSeconds: [0.5, 2, 2.98] })).toContain("RHYTHM_OUTPUT_CUE_OUTSIDE");
+    const sparse = new Array<number>(3);
+    expect(auditRhythmPlan(p, { actualDurationsSeconds: sparse })).toMatchObject({ pass: false, evidence: { timeline: "declared" } });
+  });
+});

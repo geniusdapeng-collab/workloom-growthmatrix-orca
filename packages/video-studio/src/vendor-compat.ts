@@ -32,6 +32,7 @@ import { REQUIRED_ANGLES, type PortraitIndex, type PortraitIndexEntry } from "./
 import { durationPolicy, type DurationPolicy } from "./creative-duration-policy.js";
 import {
   CinematicSkillError, cinematicSkillHash, checkCinematicSkillCompliance, planCinematicSkills,
+  bindCinematicPlan, applyCinematicFusion, readCinematicDirectives, type CinematicSkillPlan,
   type CinematicSkillRouter, type CinematicSkillStatus,
 } from "./cinematic-skill-policy.js";
 
@@ -1755,7 +1756,7 @@ export function installVendorDurationProjectionBridge(options: DurationProjectio
 }
 
 /** Phase3 宿主执行契约。vendor 源保持只读，失败不得退成成功的规则 prompt。 */
-export const PHASE3_FUSION_POLICY_VERSION = "workloom.phase3-fusion/v1";
+export const PHASE3_FUSION_POLICY_VERSION = "workloom.phase3-fusion/v2";
 type FusionRecord = Record<string, unknown>;
 interface FusionAgent extends FusionRecord {
   process(shots: FusionRecord[], blueprint: FusionRecord, options: FusionRecord): Promise<FusionRecord>;
@@ -1933,9 +1934,7 @@ export function installVendorPhase3FusionBridge(options: { log?: (line: string) 
         });
         shots = shots.map((shot) => {
           const p = plan.get(String(shot.shotId ?? shot.shot_id))!;
-          const next = { ...shot, _skillMatched: p.matched, _workloomSkillPlan: { ...p, qcEntries: undefined } };
-          // 抹掉旧路由残留，空匹配不得保留上次的技能正文。
-          return { ...next, _skillContext: p.contextText };
+          return bindCinematicPlan(shot, p);
         });
         stages.skillPrematch = [...plan.values()].map(({ contextText: _context, qcEntries: _qc, ...entry }) => ({
           ...entry, injection: entry.matched.length ? "pre" : "none",
@@ -1970,13 +1969,28 @@ export function installVendorPhase3FusionBridge(options: { log?: (line: string) 
           const id = String(shot.shotId ?? shot.shot_id);
           const p = plan.get(id);
           if (!p || typeof shot.prompt !== "string" || !shot.prompt.trim()) throw new CinematicSkillError("PHASE3_CONTRACT_INVALID", "合并后丢失镜头或 prompt", "unverified");
-          const violations = checkCinematicSkillCompliance(shot.prompt, p.qcEntries);
+          const authored = applyCinematicFusion(shot, p);
+          // A transferred operation borrows no scene or rig. The original
+          // card may ban the very move prescribed by this shot (e.g. a
+          // locked wide shot teaching fog depth to a moving close-up).
+          // Check that specific operation, and report cross-scene matches
+          // separately. Whole-card matches keep their full-text check.
+          const isTransfer = (file: string) =>
+            p.matched.some(skill => skill.file === file && skill.reasons.includes("transfer"));
+          const violations = p.qcEntries.flatMap(entry => {
+            const text = isTransfer(entry.file)
+              ? p.directives.find(d => d.file === entry.file)!.instruction : String(authored.prompt);
+            return checkCinematicSkillCompliance(text, [entry]);
+          });
+          const sourceAdvisories = checkCinematicSkillCompliance(String(authored.prompt),
+            p.qcEntries.filter(entry => isTransfer(entry.file)));
           const status: CinematicSkillStatus = violations.length ? "failed" : p.matched.length ? "passed" : "not_applicable";
-          const qc = { status, scope: "prompt-text-only", skills: p.matched.map(({ file }) => file), violations };
+          const qc = { status, scope: "prompt-text-only", skills: p.matched.map(({ file }) => file), violations, sourceAdvisories };
           qcRows.push({ shotId: id, ...qc });
-          return { ...shot, _skillQC: qc, _workloomFusion: {
+          return { ...authored, _skillQC: qc, _workloomFusion: {
             schemaVersion: PHASE3_FUSION_POLICY_VERSION, status: "passed", sourceHash: p.sourceHash,
-            contextHash: p.contextHash, promptHash: cinematicSkillHash(shot.prompt), blueprintHash: evidence.blueprintHash,
+            contextHash: p.contextHash, directiveHash: p.directiveHash, promptHash: cinematicSkillHash(authored.prompt),
+            blueprintHash: evidence.blueprintHash, textHandoff: p.status,
             registryHash, semanticSkillExecution: "unverified",
           } };
         });
@@ -2040,6 +2054,28 @@ export function installVendorPhase3FusionBridge(options: { log?: (line: string) 
         }
         stages.phase3Fusion = { schemaVersion: PHASE3_FUSION_POLICY_VERSION, status: "passed", resumed: true, blueprintHash, registryHash };
         result.stages = stages;
+      }
+      // The vendor may shorten fields during the later draft quality pass.
+      // Restore only the signed-off selection, never run a second selector.
+      if (result.success) {
+        if (!Array.isArray(result.shots) || !result.shots.length) {
+          throw new CinematicSkillError("PHASE3_CONTRACT_INVALID", "生产返回镜头为空", "unverified");
+        }
+        const prompts = result.shots.map((raw) => {
+          const shot = fusionRecord(raw, "生产镜头");
+          const stamp = shot._workloomFusion as FusionRecord | undefined;
+          if (stamp?.schemaVersion !== PHASE3_FUSION_POLICY_VERSION || stamp.registryHash !== registryHash
+              || !stamp.directiveHash || stamp.status !== "passed" || typeof shot.prompt !== "string" || !shot.prompt.trim()) {
+            throw new CinematicSkillError("PHASE3_FUSION_UNVERIFIED", "生产返回丢失本镜的原始融合凭据", "unverified");
+          }
+          const directives = readCinematicDirectives(shot);
+          if (!directives.length) return shot;
+          const plan = shot._workloomSkillPlan as CinematicSkillPlan;
+          const draft = applyCinematicFusion(shot, { ...plan, directives, qcEntries: [] });
+          return { ...draft, _workloomFusion: { ...stamp, draftPromptHash: cinematicSkillHash(draft.prompt) } };
+        });
+        result.shots = prompts;
+        result.prompts = prompts;
       }
       return result;
     };

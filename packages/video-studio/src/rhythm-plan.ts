@@ -34,6 +34,7 @@ export interface RhythmIssue { code: string; severity: "error" | "advisory"; seg
 export interface RhythmAudit {
   version: typeof RHYTHM_PLAN_VERSION; pass: boolean; status: "passed" | "failed" | "unverified";
   plan: RhythmPlan | null; issues: RhythmIssue[];
+  outputClock?: { cutTimesSeconds: number[]; totalSeconds: number; peakDriftSeconds: number };
   evidence: { timeline: "declared" | "measured"; artisticQuality: "unverified"; beatAlignment: "declared" | "unverified" };
 }
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
@@ -77,7 +78,25 @@ export function auditRhythmPlan(input: RhythmPlanInput, options: {
   const tolerance = options.frameToleranceSeconds ?? 0.05;
   if (!finite(tolerance) || tolerance < 0 || tolerance > 0.2) issue("RHYTHM_TOLERANCE_INVALID", "error", "Frame tolerance must be between 0 and 0.2 seconds");
   const safeTolerance = finite(tolerance) && tolerance >= 0 && tolerance <= 0.2 ? tolerance : 0.05;
+  let shortRun = 0;
   for (const segment of plan.segments) {
+    shortRun = segment.durationSeconds <= 1.2 ? shortRun + 1 : 0;
+    if (shortRun === 4) issue("RHYTHM_DENSE_RUN", "advisory", "Check whether the fourth short cut needs a longer reaction or a sound bridge", segment.id);
+    let occupied = 0, latest = segment.inSeconds;
+    const kinds = new Set<string>();
+    const ranges = Array.isArray(segment.protectedRanges) ? segment.protectedRanges : [];
+    for (const range of ranges.filter(r => r && finite(r.inSeconds) && finite(r.outSeconds) && r.outSeconds > r.inSeconds)
+      .sort((a, b) => a.inSeconds - b.inSeconds)) {
+      const start = Math.max(segment.inSeconds, range.inSeconds), end = Math.min(segment.outSeconds, range.outSeconds);
+      if (start >= end) continue;
+      kinds.add(range.kind);
+      occupied += Math.max(0, end - Math.max(start, latest));
+      latest = Math.max(latest, end);
+    }
+    if (segment.role === "breath" && (segment.durationSeconds < 1.5 || occupied >= 0.8 * segment.durationSeconds))
+      issue("RHYTHM_BUSY_BREATH", "advisory", "Check room for the audience to absorb the preceding action or dialogue", segment.id);
+    if (segment.durationSeconds <= 1.2 && kinds.has("speech") && kinds.has("action"))
+      issue("RHYTHM_OVERLOADED_CUT", "advisory", "Both speech and action compete for attention in a short interval", segment.id);
     const sourceDuration = options.sourceDurationsSeconds?.[segment.sourceId];
     if (options.sourceDurationsSeconds && (!finite(sourceDuration) || sourceDuration <= 0)) issue("RHYTHM_SOURCE_UNMEASURED", "error", "Source duration has no current probe evidence", segment.id);
     else if (sourceDuration !== undefined && segment.outSeconds > sourceDuration + safeTolerance) issue("RHYTHM_SOURCE_OVERRUN", "error", `Source ends at ${sourceDuration}s; requested out point is ${segment.outSeconds}s`, segment.id);
@@ -111,7 +130,11 @@ export function auditRhythmPlan(input: RhythmPlanInput, options: {
   }
   const beatTolerance = input.beatToleranceSeconds ?? 0.08;
   if (!finite(beatTolerance) || beatTolerance < 0 || beatTolerance > 0.2) issue("RHYTHM_BEAT_TOLERANCE_INVALID", "error", "Beat tolerance must be between 0 and 0.2 seconds");
-  for (const segment of plan.segments.slice(0, -1)) if (segment.beatIndex !== undefined) {
+  let previousBeat = -1;
+  for (const [index, segment] of plan.segments.entries()) if (segment.beatIndex !== undefined) {
+    if (index === plan.segments.length - 1) issue("RHYTHM_TERMINAL_BEAT", "error", "There is no cut after the last segment", segment.id);
+    if (segment.beatIndex <= previousBeat) issue("RHYTHM_BEAT_ORDER", "error", "Beat references must advance with each cut", segment.id);
+    previousBeat = segment.beatIndex;
     const beat = measuredBeats && Number.isInteger(segment.beatIndex) && segment.beatIndex >= 0 ? beats!.beatTimesSeconds[segment.beatIndex] : undefined;
     if (beat === undefined) issue("RHYTHM_BEAT_REFERENCE_INVALID", "error", "Claimed beat cut has no measured beat at this index", segment.id);
     else if (Math.abs(beat - segment.endSeconds) > beatTolerance) issue("RHYTHM_BEAT_MISALIGNED", "error", `Cut ${segment.endSeconds}s differs from measured beat ${beat}s`, segment.id);
@@ -122,16 +145,41 @@ export function auditRhythmPlan(input: RhythmPlanInput, options: {
     || !["impact", "whoosh", "ambience", "silence", "music-entry", "music-exit"].includes(cue.kind) || typeof cue.reason !== "string" || !cue.reason.trim()
     || cue.gainDb !== undefined && (!finite(cue.gainDb) || cue.gainDb < -60 || cue.gainDb > 0)) issue("RHYTHM_SOUND_CUE_INVALID", "error", "Sound cue requires a valid output time, supported kind, reason, and gain between -60 and 0 dB");
   const actual = options.actualDurationsSeconds;
+  let outputClock: RhythmAudit["outputClock"];
   if (actual !== undefined) {
     if (!Array.isArray(actual) || actual.length !== plan.segments.length) issue("RHYTHM_OUTPUT_COUNT_MISMATCH", "error", "Measured output intervals do not cover the declared sequence");
-    else actual.forEach((duration, index) => {
-      if (!finite(duration) || duration <= 0 || Math.abs(duration - plan.segments[index]!.durationSeconds) > safeTolerance) issue("RHYTHM_OUTPUT_DURATION_MISMATCH", "error", `Measured ${duration}s; planned ${plan.segments[index]!.durationSeconds}s`, plan.segments[index]!.id);
-    });
+    else {
+      let elapsed = 0, peakDriftSeconds = 0, readable = true;
+      const cutTimesSeconds: number[] = [];
+      for (const [index, segment] of plan.segments.entries()) {
+        const duration = actual[index];
+        if (!finite(duration) || duration <= 0 || Math.abs(duration - segment.durationSeconds) > safeTolerance + 1e-8)
+          issue("RHYTHM_OUTPUT_DURATION_MISMATCH", "error", "Missing or mismatched measured interval", segment.id);
+        if (!finite(duration) || duration <= 0) { readable = false; break; }
+        elapsed += duration;
+        const drift = Math.abs(elapsed - segment.endSeconds);
+        peakDriftSeconds = Math.max(peakDriftSeconds, drift);
+        if (drift > safeTolerance + 1e-8)
+          issue("RHYTHM_OUTPUT_CLOCK_DRIFT", "error", `Measured boundary ${round(elapsed)}s, planned ${segment.endSeconds}s`, segment.id);
+        if (index === plan.segments.length - 1) continue;
+        cutTimesSeconds.push(round(elapsed));
+        const beat = measuredBeats && segment.beatIndex !== undefined ? beats!.beatTimesSeconds[segment.beatIndex] : undefined;
+        if (beat !== undefined && Math.abs(beat - elapsed) > beatTolerance + 1e-8)
+          issue("RHYTHM_OUTPUT_BEAT_MISALIGNED", "error", `Measured cut ${round(elapsed)}s differs from beat ${beat}s`, segment.id);
+      }
+      if (readable) {
+        outputClock = { cutTimesSeconds, totalSeconds: round(elapsed), peakDriftSeconds: round(peakDriftSeconds) };
+        for (const cue of Array.isArray(plan.soundCues) ? plan.soundCues : []) {
+          if (cue && ["impact", "whoosh"].includes(cue.kind) && Math.round(cue.atSeconds * 1000) / 1000 >= elapsed - 1e-8)
+            issue("RHYTHM_OUTPUT_CUE_OUTSIDE", "error", "Synthetic cue would fall at or beyond the measured picture end");
+        }
+      }
+    }
   }
   const pass = !issues.some((entry) => entry.severity === "error");
-  return { version: RHYTHM_PLAN_VERSION, pass, status: pass ? actual !== undefined ? "passed" : "unverified" : "failed", plan, issues,
+  return { version: RHYTHM_PLAN_VERSION, pass, status: pass ? actual !== undefined ? "passed" : "unverified" : "failed", plan, issues, ...(outputClock ? { outputClock } : {}),
     // Supplied timestamps can be compared; this pure audit did not decode their music source.
-    evidence: { timeline: actual !== undefined ? "measured" : "declared", artisticQuality: "unverified", beatAlignment: measuredBeats ? "declared" : "unverified" } };
+    evidence: { timeline: outputClock ? "measured" : "declared", artisticQuality: "unverified", beatAlignment: measuredBeats ? "declared" : "unverified" } };
 }
 
 /** Only explicitly authored synthetic cues execute here; ambience/music need their own source receipts. */

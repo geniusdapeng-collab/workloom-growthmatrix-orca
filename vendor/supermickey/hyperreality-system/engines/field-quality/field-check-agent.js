@@ -54,6 +54,7 @@ const IssueType = {
   MISSING: 'missing',
   FORMAT_ERROR: 'format_error',
   INCOMPLETE: 'incomplete',
+  UNDER_LENGTH: 'under_length',
   OVER_LENGTH: 'over_length',
   INCONSISTENT: 'inconsistent',
   UNPROFESSIONAL: 'unprofessional',
@@ -229,7 +230,7 @@ class RuleChecker {
     ];
     this.transitionPatterns = [
       /hard cut/i, /fade in/i, /fade out/i, /dissolve/i, /wipe/i, /zoom/i,
-      /切镜/i, /淡入/i, /淡出/i, /叠化/i, /划像/i,
+      /硬切/i, /切镜/i, /淡入/i, /淡出/i, /叠化/i, /划像/i,
     ];
   }
 
@@ -298,7 +299,7 @@ class RuleChecker {
       const csLower = (cs && typeof cs === "string") ? cs.toLowerCase() : "";
       const missing = [];
       if (!/aspect ratio|画幅|16:9|9:16/.test(csLower)) missing.push('画幅比例');
-      if (!/resolution|分辨率|1920|1080|4k|8k/.test(csLower)) missing.push('分辨率');
+      if (!/resolution|分辨率|1920|480p|720p|1080|4k|8k/.test(csLower)) missing.push('分辨率');
       if (!/format|格式|mp4|mov/.test(csLower)) missing.push('输出格式');
       if (!/frame rate|帧率|fps|24fps|30fps/.test(csLower)) missing.push('帧率');
       if (missing.length) {
@@ -335,9 +336,10 @@ class RuleChecker {
     const cm = shot.camera_movement || '';
     if (cm) {
       const cmLower = (cm && typeof cm === "string") ? cm.toLowerCase() : "";
-      const hasMove = /push|pull|pan|track|follow|crane|orbit|推|拉|摇|移|跟|升|降|环绕/.test(cmLower);
-      const hasSpeed = /\d+\.?\d*\s*m\/s|\d+\.?\d*\s*°\/s|slow|fast|medium|慢速|快速/.test(cmLower);
-      const hasTime = /duration|秒|second|\d+s|starting|ending/.test(cmLower);
+      const stationary = /固定机位|固定镜头|锁定机位|静止机位|locked[- ]off|static camera/.test(cmLower);
+      const hasMove = stationary || /push|pull|pan|track|follow|crane|orbit|推|拉|摇|移|跟|升|降|环绕/.test(cmLower);
+      const hasSpeed = stationary || /\d+\.?\d*\s*m\/s|\d+\.?\d*\s*°\/s|slow|fast|medium|慢速|快速/.test(cmLower);
+      const hasTime = /duration|秒|second|t\d{2}:\d{2}|\d+s|starting|ending/.test(cmLower);
       const missing = [];
       if (!hasMove) missing.push('运动方式');
       if (!hasSpeed) missing.push('速度参数');
@@ -562,9 +564,9 @@ class RuleChecker {
         const sev = [Priority.P0, Priority.P1].includes(spec.priority) ? Severity.MAJOR : Severity.MINOR;
         issues.push(new Issue({
           fieldEn: spec.nameEn, fieldCn: spec.nameCn,
-          severity: sev, issueType: IssueType.OVER_LENGTH,
+          severity: sev, issueType: IssueType.UNDER_LENGTH,
           description: `字段不足：${length} 字符，低于最低要求 ${spec.charMin}`,
-          suggestion: `请扩展【${spec.nameCn}】字段至 ${spec.charMin} 字符以上，补充细节描述`,
+          suggestion: `【${spec.nameCn}】不足 ${spec.charMin} 字符，只用有依据的动作、光线或构图信息补充，不能编造新特征凑字数`,
           currentValue: `${safeSlice(value, 0, 40)}...(${length}字符)`
         }));
       } else if (length > spec.charMax) {
@@ -580,7 +582,12 @@ class RuleChecker {
     }
 
     // 总字符数
-    const total = Object.values(shot).filter(v => typeof v === 'string').reduce((sum, v) => sum + v.length, 0);
+    // flattenShot also contains camel aliases, full prose and internal receipts.
+    // Count each authored field once. G6 measures the final serialized request.
+    const total = FIELD_SPECS.reduce((n, spec) => {
+      const value = shot[spec.nameEn];
+      return n + (typeof value === 'string' ? value.length : 0);
+    }, 0);
     if (total > MAX_TOTAL_CHARS) {
       issues.push(new Issue({
         fieldEn: '_total', fieldCn: '总长度',
@@ -622,6 +629,7 @@ const LLM_CHECKER_SYSTEM_PROMPT = `你是 AI 视频生成提示词的质量审�
 4. 负面约束与正面描述是否矛盾（正面要胶片质感，负面不应含 no grain）
 5. 角色描述与角色一致性字段是否匹配（外观锚点用词逐字对齐）
 6. 时间轴与运镜/动作的时间分布是否对齐
+逐个判断真实可见的材质、构造、尺寸和运动因果。道具和一致性字段的重复不能证明一个特征真实存在。明确无人时不要求衣饰、面部或人类表演。
 
 二、平庸度检查（新增，只报 major 以下）：
 7. 无效形容词：'唯美/震撼/流畅/自然/宏大'等无法翻译成镜头语言的词
@@ -736,7 +744,7 @@ class FieldCheckAgent extends BaseAgent {
     console.log(`[FieldCheckAgent] RuleChecker 完成：${ruleIssues.length} 项问题`);
     // 【v2.2.1-fix】打印具体规则名和描述，便于发现误报
     for (const issue of ruleIssues.slice(0, 20)) {
-      console.log(`   📏 [${issue.severity || '?'}] ${issue.field_cn || issue.field_en || ''}: ${issue.description || issue.message || ''}`);
+      console.log(`   📏 [${issue.severity || '?'}] ${issue.fieldCn || issue.fieldEn || ''}: ${issue.description || issue.message || ''}`);
     }
 
     // 第二层：LLM语义检查（用展平后的 shot）

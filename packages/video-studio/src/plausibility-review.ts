@@ -190,7 +190,8 @@ export function parsePlausibilityAnswer(raw: string): { verdict: "pass" | "block
   const value = parseJsonObjectLoose(stripped) as Record<string, unknown>;
   const verdict = value.verdict === "block" ? "block" : value.verdict === "pass" ? "pass" : null;
   if (!verdict) throw new Error("PLAUSIBILITY_VERDICT_INVALID: 缺少 verdict(pass|block)");
-  const findingsRaw = Array.isArray(value.findings) ? value.findings : [];
+  const findingsRaw = value.findings === undefined ? [] : value.findings;
+  if (!Array.isArray(findingsRaw)) throw new Error("PLAUSIBILITY_FINDING_INVALID: findings 必须是数组");
   const findings: PlausibilityFinding[] = findingsRaw.map((item, index) => {
     const row = item && typeof item === "object" ? item as Record<string, unknown> : {};
     const severity = row.severity === "blocker" ? "blocker" : row.severity === "warning" ? "warning" : null;
@@ -213,7 +214,11 @@ export function parsePlausibilityAnswer(raw: string): { verdict: "pass" | "block
     if (!shotId || clauses.length === 0) throw new Error("PLAUSIBILITY_PATCH_INVALID: promptPatches 需 {shotId, clauses[]}");
     return { shotId, clauses };
   });
-  if (verdict === "block" && !findings.some((finding) => finding.severity === "blocker")) {
+  const hasBlocker = findings.some((finding) => finding.severity === "blocker");
+  if (verdict === "pass" && hasBlocker) {
+    throw new Error("PLAUSIBILITY_VERDICT_INVALID: verdict=pass 但存在 blocker finding");
+  }
+  if (verdict === "block" && !hasBlocker) {
     throw new Error("PLAUSIBILITY_VERDICT_INVALID: verdict=block 但没有 blocker finding");
   }
   return { verdict, findings, promptPatches: patches, reason: trim(value.reason) || (verdict === "block" ? "存在不成立的事实/常识" : "实体与物理常识通过") };
@@ -238,7 +243,7 @@ function encodeImages(images: Array<{ label: string; path: string }>): ModelCont
 /**
  * 调用评审模型做一次审核。
  * · 无模型 / HTTP 失败 / 结构非法 → `unverified`（**由调用方 fail-closed**：事实闸不允许静默放行）；
- * · 模型给出 blocker → `block`；只有 warning 或没有 finding → `pass`。
+ * · 结论与 blocker 明细冲突时返回 `unverified`，不采用本次提示词补丁。
  */
 export async function reviewPlausibility(
   input: PlausibilityContextInput,
@@ -298,7 +303,7 @@ export async function reviewPlausibility(
     });
     const parsed = parsePlausibilityAnswer(result.text);
     const blockers = parsed.findings.filter((finding) => finding.severity === "blocker");
-    const verdict = parsed.verdict === "block" && blockers.length > 0 ? "block" : "pass";
+    const verdict = parsed.verdict;
     log(`[plausibility][${input.stage}] ${verdict}：blocker ${blockers.length} · warning ${parsed.findings.length - blockers.length}`);
     return {
       ...base, verdict, findings: parsed.findings, promptPatches: parsed.promptPatches,

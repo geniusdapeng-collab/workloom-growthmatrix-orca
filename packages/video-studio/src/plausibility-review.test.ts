@@ -81,7 +81,39 @@ describe("实体与物理常识审核 agent", () => {
     expect(() => parsePlausibilityAnswer(JSON.stringify({ verdict: "pass", findings: [{ severity: "bad", issue: "x" }] }))).toThrow(/PLAUSIBILITY/);
   });
 
-  it("模型给出 blocker → block；给出 pass → pass（同一条代码路径适配任意品类）", async () => {
+  it("拒绝 pass 与 blocker 并存，即使阻断项在警告后或答复带围栏", () => {
+    const blocker = { severity: "blocker", shotId: "SC-01", issue: "主体缺少支撑" };
+    for (const findings of [[blocker], [{ severity: "warning", issue: "建议补充场景" }, blocker]]) {
+      const raw = JSON.stringify({ verdict: "pass", findings, reason: "通过" });
+      expect(() => parsePlausibilityAnswer("```json\n" + raw + "\n```")).toThrow(/PLAUSIBILITY_VERDICT_INVALID.*pass.*blocker/);
+    }
+  });
+
+  it("非数组的 findings 不能被当成空清单而丢掉 blocker", () => {
+    const raw = JSON.stringify({ verdict: "pass", findings: { severity: "blocker", issue: "缺少支撑" } });
+    expect(() => parsePlausibilityAnswer(raw)).toThrow(/PLAUSIBILITY_FINDING_INVALID/);
+  });
+
+  it.each(["pre-render", "pre-submit"] as const)("%s 不放行结论冲突的审核，也不应用其提示词补丁", async (stage) => {
+    let calls = 0;
+    const result = await reviewPlausibility({ ...baseContext, stage }, {
+      env: llmEnv,
+      fetchImpl: async () => {
+        calls += 1;
+        return jsonResponse({
+          verdict: "pass",
+          findings: [{ severity: "blocker", shotId: "SC-01", issue: "主体缺少支撑" }],
+          promptPatches: [{ shotId: "SC-01", clauses: ["补充支撑物"] }],
+          reason: "通过",
+        });
+      },
+    });
+    expect(calls).toBe(1);
+    expect(result).toMatchObject({ stage, verdict: "unverified", promptPatches: [] });
+    expect(result.reason).toContain("PLAUSIBILITY_VERDICT_INVALID");
+  });
+
+  it("结论一致时保留 blocker 阻断与 warning 放行", async () => {
     const blocked = await reviewPlausibility(baseContext, {
       env: llmEnv,
       fetchImpl: (async () => jsonResponse({
