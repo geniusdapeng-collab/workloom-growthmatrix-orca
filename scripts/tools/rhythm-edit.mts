@@ -19,6 +19,8 @@ export async function executeRhythmSound(input: {
   const sourceSha256 = await rhythmFileSha256(input.file), sourceMedia = rhythmMediaFacts(input.file, input.ffprobe);
   const plan = auditRhythmPlan(input.plan).plan!;
   if (Math.abs(sourceMedia.videoSeconds - plan.totalSeconds) > 1 / sourceMedia.fps + 0.005) throw new Error("RHYTHM_SOUND_TIMELINE_MISMATCH");
+  if (placements.some(cue => Math.round(cue.atSec * 1000) / 1000 >= sourceMedia.videoSeconds - 1e-8))
+    throw new Error("RHYTHM_OUTPUT_CUE_OUTSIDE");
   const attemptDir = join(input.outputDir, `sound-${plan.inputSha256.slice(0, 12)}-${randomUUID()}`);
   mkdirSync(attemptDir, { recursive: true });
   let completed = false;
@@ -116,17 +118,28 @@ export async function executeRhythmEdit(input: {
   const outputs: Array<{ file: string; sha256: string; media: RhythmMediaFacts }> = [];
   let completed = false;
   try {
+    let emittedFrames = 0;
     for (const [index, segment] of before.plan.segments.entries()) {
       const source = originals[index]!, output = join(attemptDir, `segment-${String(index + 1).padStart(3, "0")}.mp4`);
       if (originals.some((entry) => entry.file === resolve(output))) throw new Error("RHYTHM_OUTPUT_OVERWRITES_SOURCE");
       const temp = output.replace(/\.mp4$/i, `.pending-${randomUUID()}.mp4`); pending.push(temp);
-      const filters = rhythmTrimFilters(segment);
-      const args = ["-y", "-i", source.file, "-map", "0:v:0", "-vf", filters.video, "-r", String(input.fps), "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p"];
+      // Round once on the cumulative cut grid. Never reclaim drift from a protected action or sentence.
+      const target = Math.round(segment.endSeconds * input.fps) - emittedFrames;
+      const protectedEnd = (segment.protectedRanges ?? []).reduce((end, range) => Math.max(end, range.outSeconds), segment.inSeconds);
+      const minimum = segment.lockTrim ? Math.round(segment.durationSeconds * input.fps) : Math.ceil((protectedEnd - segment.inSeconds) * input.fps - 1e-8);
+      const frameLimit = Math.max(target, minimum);
+      if (frameLimit <= 0) throw new Error(`RHYTHM_SUBFRAME_SEGMENT: ${segment.id}`);
+      const filters = rhythmTrimFilters({ inSeconds: segment.inSeconds,
+        outSeconds: segment.lockTrim ? segment.outSeconds : Math.min(segment.outSeconds, segment.inSeconds + frameLimit / input.fps) });
+      const video = `${filters.video},fps=fps=${input.fps}:start_time=0:eof_action=pass,trim=end_frame=${frameLimit}`;
+      const args = ["-y", "-i", source.file, "-map", "0:v:0", "-vf", video, "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p"];
       if (source.media.hasAudio) args.push("-map", "0:a:0", "-af", filters.audio, "-c:a", "aac", "-b:a", "192k");
       else args.push("-an");
       args.push("-movflags", "+faststart", temp);
       execFileSync(input.ffmpeg, args, { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 8 * 1024 * 1024 });
       const media = rhythmMediaFacts(temp, input.ffprobe);
+      emittedFrames += media.videoFrames;
+      if (media.videoFrames < minimum) throw new Error(`RHYTHM_PROTECTED_END_MISSING: ${segment.id}`);
       if (source.media.hasAudio && !media.hasAudio) throw new Error(`RHYTHM_PROGRAMME_AUDIO_LOST: ${segment.id}`);
       if (Math.abs(media.fps - input.fps) > 0.001 || Math.abs(media.videoSeconds - segment.durationSeconds) > 1 / input.fps + 0.005) throw new Error(`RHYTHM_TRIM_CLOCK_MISMATCH: ${segment.id}`);
       if (media.width !== source.media.width || media.height !== source.media.height) throw new Error(`RHYTHM_NATIVE_CANVAS_CHANGED: ${segment.id}`);
@@ -136,7 +149,7 @@ export async function executeRhythmEdit(input: {
     }
     const actualDurationsSeconds = outputs.map((output) => output.media.videoSeconds);
     const audit = auditRhythmPlan(plan, { sourceDurationsSeconds, actualDurationsSeconds, frameToleranceSeconds: 1 / input.fps + 0.005 });
-    if (!audit.pass) throw new Error("RHYTHM_OUTPUT_CONTRACT_FAILED");
+    if (!audit.pass) throw new Error(`RHYTHM_OUTPUT_CONTRACT_FAILED: ${audit.issues.filter(row => row.severity === "error").map(row => row.code).join(", ")}`);
     const reportFile = join(attemptDir, "rhythm-receipt.json");
     writeFileSync(reportFile, `${JSON.stringify({ schemaVersion: "workloom.rhythm-edit/v1", at: new Date().toISOString(),
       audit, originals, outputs, originalSpeed: 1, pictureAndAudioSameRanges: true, soundCueExecution: "unverified", qualityReviewPerformed: false }, null, 2)}\n`, "utf8");

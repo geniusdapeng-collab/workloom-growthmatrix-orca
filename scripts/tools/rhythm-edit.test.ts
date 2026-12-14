@@ -109,3 +109,18 @@ describe("actual local rhythm edit preserves provider sources", () => {
     await expect(executeRhythmSound({ plan: p, file: silent, outputDir: root, ffmpeg: "/missing-ffmpeg", ffprobe })).rejects.toThrow(); expect(readdirSync(root)).toEqual([]);
   });
 });
+
+it("balances fractional frames at the measured cut grid without altering sources", async () => {
+  const segments = Array.from({ length: 6 }, (_, i) => ({ id: String(i), sourceId: String(i), inSeconds: 0, outSeconds: 0.51 }));
+  const result = await execute({ segments }, segments.map(({ sourceId }) => ({ sourceId, file: audio })));
+  expect(result.actualDurationsSeconds.map(value => Math.round(value * 30))).toEqual([15, 16, 15, 15, 16, 15]);
+  expect(JSON.parse(readFileSync(result.reportFile, "utf8")).audit.outputClock.peakDriftSeconds).toBeLessThan(1 / 30);
+}, 60_000);
+it("rejects a declared sound at the actual end before writing files", async () => {
+  const root = makeRoot();
+  await expect(executeRhythmSound({ file: audio, outputDir: root, ffmpeg, ffprobe, plan: {
+    segments: [{ id: "a", sourceId: "a", inSeconds: 0, outSeconds: 4.01 }],
+    soundCues: [{ atSeconds: 3.9999, kind: "impact", reason: "rounds to EOF" }],
+  } })).rejects.toThrow(/RHYTHM_OUTPUT_CUE_OUTSIDE/);
+  expect(readdirSync(root)).toEqual([]);
+});

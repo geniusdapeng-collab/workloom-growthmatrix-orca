@@ -1,6 +1,7 @@
 {
-  "built_at": "2026-07-28T09:29:23.237Z",
-  "count": 149,
+  "schema": "1.1",
+  "digest": "844a9bf0aebfde5104c80d067f33ca697e2647e69821268368c768e13b8fec00",
+  "count": 203,
   "skills": [
     {
       "file": "剧情_卡梅隆_情感手持.md",
@@ -14,7 +15,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -29,7 +33,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -44,7 +51,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -57,9 +67,12 @@
         "lonely"
       ],
       "camera_modes": [
-        "定场"
+        "establishing"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -74,7 +87,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -89,7 +105,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -104,7 +123,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -119,7 +141,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -134,7 +159,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -149,7 +177,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -164,7 +195,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -179,7 +213,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -194,7 +231,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -209,7 +249,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -224,7 +267,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -239,7 +285,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -254,7 +303,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -269,7 +321,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -284,7 +339,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -299,7 +357,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -314,7 +375,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -329,7 +393,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -344,7 +411,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -359,7 +429,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -374,7 +447,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -389,7 +465,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -404,7 +483,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -419,7 +501,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -434,7 +519,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -449,7 +537,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -464,7 +555,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -479,7 +573,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -494,7 +591,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -509,7 +609,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -524,7 +627,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -539,7 +645,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -554,7 +663,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -569,7 +681,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -584,7 +699,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -599,7 +717,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -614,7 +735,10 @@
       "camera_modes": [
         "aerial"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -629,7 +753,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -644,7 +771,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -659,7 +789,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -674,7 +807,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -689,7 +825,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -704,7 +843,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -719,7 +861,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -734,7 +879,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -749,7 +897,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -764,7 +915,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -779,7 +933,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -794,7 +951,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -809,7 +969,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -824,7 +987,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -839,7 +1005,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -854,7 +1023,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -869,7 +1041,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -884,7 +1059,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -899,7 +1077,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -914,7 +1095,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -929,7 +1113,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -944,7 +1131,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -959,7 +1149,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -974,7 +1167,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -989,7 +1185,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1004,7 +1203,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1019,7 +1221,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1034,7 +1239,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1049,7 +1257,334 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_博伊尔_荒诞_手持.md",
+      "skill_id": "fantasy_boyle_absurd_handheld",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "博伊尔",
+      "emotions": [
+        "absurd"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_卡梅隆_温情_手持.md",
+      "skill_id": "fantasy_cameron_tender_handheld",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "卡梅隆",
+      "emotions": [
+        "tender"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_卡梅隆_紧张_手持.md",
+      "skill_id": "fantasy_cameron_tense_handheld",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "卡梅隆",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_卢卡斯_敬畏_航拍.md",
+      "skill_id": "fantasy_lucas_awe_aerial",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "卢卡斯",
+      "emotions": [
+        "epic"
+      ],
+      "camera_modes": [
+        "aerial"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_斯派克琼斯_哀伤_斯坦尼康.md",
+      "skill_id": "fantasy_jonze_grief_steadicam",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "斯派克琼斯",
+      "emotions": [
+        "grief"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_斯派克琼斯_喜悦_手持.md",
+      "skill_id": "fantasy_jonze_joy_handheld",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "斯派克琼斯",
+      "emotions": [
+        "joy"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_斯派克琼斯_孤独_手持.md",
+      "skill_id": "fantasy_spikejonze_lonely_handheld",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "斯派克琼斯",
+      "emotions": [
+        "lonely"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_斯派克琼斯_温情_斯坦尼康.md",
+      "skill_id": "fantasy_spikejonze_tender_steadicam",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "斯派克琼斯",
+      "emotions": [
+        "tender"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_斯派克琼斯_释然_斯坦尼康.md",
+      "skill_id": "fantasy_jonze_relief_steadicam",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "斯派克琼斯",
+      "emotions": [
+        "oriental-restraint"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_斯皮尔伯格_神秘_定场.md",
+      "skill_id": "fantasy_spielberg_mysterious_static",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "斯皮尔伯格",
+      "emotions": [
+        "mysterious"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_维伦纽瓦_敬畏_航拍.md",
+      "skill_id": "fantasy_villeneuve_awe_aerial",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "维伦纽瓦",
+      "emotions": [
+        "epic"
+      ],
+      "camera_modes": [
+        "aerial"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_芬奇_紧张_斯坦尼康.md",
+      "skill_id": "fantasy_fincher_tense_steadicam",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "芬奇",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_诺兰_敬畏_定场.md",
+      "skill_id": "fantasy_nolan_awe_static",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "诺兰",
+      "emotions": [
+        "epic"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_韦斯安德森_孤独_定场.md",
+      "skill_id": "fantasy_anderson_lonely_static",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "韦斯安德森",
+      "emotions": [
+        "lonely"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_韦斯安德森_温情_定场.md",
+      "skill_id": "fantasy_anderson_tender_static",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "韦斯安德森",
+      "emotions": [
+        "tender"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_韦斯安德森_温情_斯坦尼康.md",
+      "skill_id": "fantasy_anderson_tender_steadicam",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "韦斯安德森",
+      "emotions": [
+        "tender"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_韦斯安德森_荒诞_定场.md",
+      "skill_id": "fantasy_anderson_absurd_static",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "韦斯安德森",
+      "emotions": [
+        "absurd"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "奇幻_黑泽明_庄严_定场.md",
+      "skill_id": "fantasy_kurosawa_epic_static",
+      "domain": "cinematography",
+      "type": "fantasy",
+      "director": "黑泽明",
+      "emotions": [
+        "epic"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1062,7 +1597,10 @@
         "midnight-awake"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
       "hasManifest": true
     },
     {
@@ -1075,7 +1613,10 @@
         "quiet-in-chaos"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
       "hasManifest": true
     },
     {
@@ -1088,7 +1629,10 @@
         "stranger-in-mirror"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
       "hasManifest": true
     },
     {
@@ -1101,7 +1645,10 @@
         "oriental-restraint"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1114,7 +1661,10 @@
         "raw-real"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1127,7 +1677,10 @@
         "joy"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1140,7 +1693,10 @@
         "grief"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1153,7 +1709,10 @@
         "disgust"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1166,7 +1725,10 @@
         "disgust"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1179,7 +1741,10 @@
         "farewell"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1192,7 +1757,10 @@
         "farewell"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1205,7 +1773,10 @@
         "emotional"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1218,7 +1789,10 @@
         "vintage-elegant"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1231,7 +1805,10 @@
         "lonely"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1244,7 +1821,10 @@
         "lonely"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1257,7 +1837,10 @@
         "joy"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1270,7 +1853,10 @@
         "method-acting"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1283,7 +1869,10 @@
         "trance"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1296,7 +1885,10 @@
         "fear"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1309,7 +1901,10 @@
         "fear"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1322,7 +1917,10 @@
         "grief"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1335,7 +1933,10 @@
         "shocked"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1348,7 +1949,10 @@
         "shocked"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1358,10 +1962,13 @@
       "type": "micro-expression",
       "director": "",
       "emotions": [
-        "anger-suppressed"
+        "violent"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1374,7 +1981,10 @@
         "anger-suppressed"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1387,7 +1997,10 @@
         "fear"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1400,7 +2013,10 @@
         "neurotic-humor"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1413,7 +2029,10 @@
         "outgoing"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1426,7 +2045,10 @@
         "tense-reserved"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1439,7 +2061,10 @@
         "broken"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1452,7 +2077,10 @@
         "hollow"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1465,7 +2093,10 @@
         "suffocating"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1478,7 +2109,10 @@
         "neurotic-humor"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1491,7 +2125,10 @@
         "tense"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1504,7 +2141,10 @@
         "contempt"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1517,7 +2157,10 @@
         "trance"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1525,12 +2168,15 @@
       "skill_id": "microexpression_lightning_sudden_revelation",
       "domain": "acting",
       "type": "micro-expression",
-      "director": "闪电",
+      "director": "",
       "emotions": [
         "epiphany"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1543,7 +2189,10 @@
         "rainy-night"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1556,7 +2205,10 @@
         "oriental-restraint"
       ],
       "camera_modes": [],
-      "intensity_range": null,
+      "intensity_range": [
+        "L1",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1571,7 +2223,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1586,7 +2241,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1601,7 +2259,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1616,7 +2277,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1631,7 +2295,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1646,7 +2313,46 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "悬疑_大卫林奇_神秘_定场.md",
+      "skill_id": "suspense_lynch_mysterious_static",
+      "domain": "cinematography",
+      "type": "suspense",
+      "director": "大卫林奇",
+      "emotions": [
+        "mysterious"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L4"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "悬疑_希区柯克_不安_定场.md",
+      "skill_id": "suspense_hitchcock_unease_static",
+      "domain": "cinematography",
+      "type": "suspense",
+      "director": "希区柯克",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L4"
+      ],
       "hasManifest": true
     },
     {
@@ -1661,7 +2367,82 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L4"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "悬疑_库布里克_神秘_斯坦尼康.md",
+      "skill_id": "suspense_kubrick_mysterious_steadicam",
+      "domain": "cinematography",
+      "type": "suspense",
+      "director": "库布里克",
+      "emotions": [
+        "mysterious"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L2",
+        "L4"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "悬疑_芬奇_不安_手持.md",
+      "skill_id": "suspense_fincher_unease_handheld",
+      "domain": "cinematography",
+      "type": "suspense",
+      "director": "芬奇",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L4"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "悬疑_诺兰_紧张_手持.md",
+      "skill_id": "suspense_nolan_tense_handheld",
+      "domain": "cinematography",
+      "type": "suspense",
+      "director": "诺兰",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L4"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "惊悚_大卫林奇_不安_定场.md",
+      "skill_id": "thriller_lynch_dread_static",
+      "domain": "cinematography",
+      "type": "thriller",
+      "director": "大卫林奇",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1676,7 +2457,28 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "惊悚_希区柯克_紧张_斯坦尼康.md",
+      "skill_id": "thriller_hitchcock_tense_steadicam",
+      "domain": "cinematography",
+      "type": "thriller",
+      "director": "希区柯克",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1691,7 +2493,28 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "惊悚_芬奇_恐惧_斯坦尼康.md",
+      "skill_id": "thriller_fincher_fear_steadicam",
+      "domain": "cinematography",
+      "type": "thriller",
+      "director": "芬奇",
+      "emotions": [
+        "fear"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1706,7 +2529,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1719,9 +2545,12 @@
         "epic"
       ],
       "camera_modes": [
-        "定场"
+        "establishing"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1736,7 +2565,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1751,7 +2583,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1766,7 +2601,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1779,9 +2617,12 @@
         "tense"
       ],
       "camera_modes": [
-        "定场"
+        "establishing"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1794,9 +2635,12 @@
         "epic"
       ],
       "camera_modes": [
-        "定场"
+        "establishing"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1811,7 +2655,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1826,7 +2673,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1841,7 +2691,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1856,7 +2709,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1871,7 +2727,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1886,7 +2745,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1901,7 +2763,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L3",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1916,7 +2781,28 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "科幻_卡梅隆_恐惧_手持.md",
+      "skill_id": "scifi_cameron_fear_handheld",
+      "domain": "cinematography",
+      "type": "sci-fi",
+      "director": "卡梅隆",
+      "emotions": [
+        "fear"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1931,7 +2817,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1944,9 +2833,12 @@
         "epic"
       ],
       "camera_modes": [
-        "定场"
+        "establishing"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1961,7 +2853,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1976,7 +2871,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -1991,7 +2889,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2006,7 +2907,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2021,7 +2925,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2036,7 +2943,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2051,7 +2961,10 @@
       "camera_modes": [
         "aerial"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2066,7 +2979,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2081,7 +2997,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2096,7 +3015,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2111,7 +3033,82 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "科幻_芬奇_孤独_航拍.md",
+      "skill_id": "scifi_fincher_lonely_aerial",
+      "domain": "cinematography",
+      "type": "sci-fi",
+      "director": "芬奇",
+      "emotions": [
+        "lonely"
+      ],
+      "camera_modes": [
+        "aerial"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "科幻_芬奇_窒息_手持.md",
+      "skill_id": "scifi_fincher_claustrophobic_handheld",
+      "domain": "cinematography",
+      "type": "sci-fi",
+      "director": "芬奇",
+      "emotions": [
+        "suffocating"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "科幻_芬奇_释然_手持.md",
+      "skill_id": "scifi_fincher_relief_handheld",
+      "domain": "cinematography",
+      "type": "sci-fi",
+      "director": "芬奇",
+      "emotions": [
+        "oriental-restraint"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "科幻_诺兰_孤独_定场.md",
+      "skill_id": "scifi_nolan_lonely_static",
+      "domain": "cinematography",
+      "type": "sci-fi",
+      "director": "诺兰",
+      "emotions": [
+        "lonely"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2126,7 +3123,10 @@
       "camera_modes": [
         "handheld"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2141,7 +3141,10 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
       "hasManifest": true
     },
     {
@@ -2156,7 +3159,424 @@
       "camera_modes": [
         "steadicam"
       ],
-      "intensity_range": null,
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "科幻_诺兰_紧张_定场.md",
+      "skill_id": "scifi_nolan_tense_static",
+      "domain": "cinematography",
+      "type": "sci-fi",
+      "director": "诺兰",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L2",
+        "L5"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_博伊尔_感激_手持.md",
+      "skill_id": "doc_boyle_grateful_handheld",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "博伊尔",
+      "emotions": [
+        "tender"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_博伊尔_温暖_手持.md",
+      "skill_id": "doc_boyle_warm_handheld",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "博伊尔",
+      "emotions": [
+        "tender"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_博伊尔_荒诞_手持.md",
+      "skill_id": "doc_boyle_absurd_handheld",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "博伊尔",
+      "emotions": [
+        "absurd"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_卡萨维茨_哀伤_手持.md",
+      "skill_id": "doc_cassavetes_grief_handheld",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "卡萨维茨",
+      "emotions": [
+        "grief"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_卡萨维茨_喜悦_手持.md",
+      "skill_id": "doc_cassavetes_joy_handheld",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "卡萨维茨",
+      "emotions": [
+        "joy"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_卡萨维茨_孤独_航拍.md",
+      "skill_id": "doc_cassavetes_lonely_aerial",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "卡萨维茨",
+      "emotions": [
+        "lonely"
+      ],
+      "camera_modes": [
+        "aerial"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_卡萨维茨_敬畏_定场.md",
+      "skill_id": "doc_cassavetes_awe_static",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "卡萨维茨",
+      "emotions": [
+        "epic"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_卡萨维茨_温情_手持.md",
+      "skill_id": "doc_cassavetes_tender_handheld",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "卡萨维茨",
+      "emotions": [
+        "tender"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_卡萨维茨_渴望_手持.md",
+      "skill_id": "doc_cassavetes_longing_handheld",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "卡萨维茨",
+      "emotions": [
+        "emotional"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_斯皮尔伯格_励志_斯坦尼康.md",
+      "skill_id": "doc_spielberg_emotional_steadicam",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "斯皮尔伯格",
+      "emotions": [
+        "emotional"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_斯皮尔伯格_告别_斯坦尼康.md",
+      "skill_id": "doc_spielberg_farewell_steadicam",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "斯皮尔伯格",
+      "emotions": [
+        "farewell"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_斯皮尔伯格_敬畏_斯坦尼康.md",
+      "skill_id": "doc_spielberg_awe_steadicam",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "斯皮尔伯格",
+      "emotions": [
+        "epic"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_曼_庄严_定场.md",
+      "skill_id": "doc_mann_epic_static",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "曼",
+      "emotions": [
+        "epic"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_曼_神秘_航拍.md",
+      "skill_id": "doc_mann_mysterious_aerial",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "曼",
+      "emotions": [
+        "mysterious"
+      ],
+      "camera_modes": [
+        "aerial"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_曼_紧张_手持.md",
+      "skill_id": "doc_mann_tense_handheld",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "曼",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_维伦纽瓦_敬畏_航拍.md",
+      "skill_id": "doc_villeneuve_awe_aerial",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "维伦纽瓦",
+      "emotions": [
+        "epic"
+      ],
+      "camera_modes": [
+        "aerial"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_芬奇_神秘_手持.md",
+      "skill_id": "doc_fincher_mysterious_handheld",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "芬奇",
+      "emotions": [
+        "mysterious"
+      ],
+      "camera_modes": [
+        "handheld"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_诺兰_敬畏_定场.md",
+      "skill_id": "doc_nolan_awe_static",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "诺兰",
+      "emotions": [
+        "epic"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_黑泽明_传承_定场.md",
+      "skill_id": "doc_kurosawa_legacy_static",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "黑泽明",
+      "emotions": [
+        "tender"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_黑泽明_温情_斯坦尼康.md",
+      "skill_id": "doc_kurosawa_tender_steadicam",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "黑泽明",
+      "emotions": [
+        "tender"
+      ],
+      "camera_modes": [
+        "steadicam"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_黑泽明_紧张_定场.md",
+      "skill_id": "doc_kurosawa_tense_static",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "黑泽明",
+      "emotions": [
+        "tense"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
+      "hasManifest": true
+    },
+    {
+      "file": "纪录_黑泽明_诗意_定场.md",
+      "skill_id": "doc_kurosawa_poetic_static",
+      "domain": "cinematography",
+      "type": "documentary",
+      "director": "黑泽明",
+      "emotions": [
+        "oriental-restraint"
+      ],
+      "camera_modes": [
+        "establishing"
+      ],
+      "intensity_range": [
+        "L1",
+        "L3"
+      ],
       "hasManifest": true
     }
   ]

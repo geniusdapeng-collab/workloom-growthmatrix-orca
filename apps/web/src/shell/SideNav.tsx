@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { sharedLayoutPixels } from "../lib/useAskRail";
 import { useNavigationAccess } from "./NavigationAccess";
+import "./SideNav.css";
 
 type NavMode = "expanded" | "collapsed" | "hidden";
 const STORAGE_KEY = "workloom.pc.sidenav.mode";
@@ -246,22 +247,8 @@ export function SideNav({ entries: providedEntries }: { entries?: readonly Navig
     );
   };
 
-  if ((mobile && !mobileOpen) || (!mobile && mode === "hidden")) {
-    return (
-      <button
-        ref={mobile ? mobileTriggerRef : undefined}
-        type="button"
-        onClick={() => mobile ? setMobileOpen(true) : updateMode("expanded")}
-        className="fixed left-0 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-r-xl border border-l-0 border-gline bg-bg900/95 px-2 py-3 text-body font-semibold text-gold shadow-xl backdrop-blur-md"
-        style={{ zIndex: "var(--wl-z-nav)" }}
-        aria-label="展开主导航"
-        title="展开主导航"
-      >
-        <Icon name="menu" size={16} />
-        <span className="[writing-mode:vertical-rl]">主导航</span>
-      </button>
-    );
-  }
+  const showLauncher = mobile || mode === "hidden";
+  const current = showLauncher ? entries.find((entry) => isNavigationActive(entry, pathname)) : undefined;
 
   const nav = (
     <SharedSideNavigation
@@ -350,7 +337,25 @@ export function SideNav({ entries: providedEntries }: { entries?: readonly Navig
 
   return (
     <>
-      {mobile ? (
+      {showLauncher && (
+        <div className="wl-nav-launcher flex min-w-0 shrink-0 items-center gap-3 border-b border-line bg-bg950 px-3 py-1">
+          <button
+            ref={mobileTriggerRef}
+            type="button"
+            onClick={() => mobile ? setMobileOpen(true) : updateMode("expanded")}
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-body font-semibold text-gold hover:bg-card active:bg-bg800"
+            aria-label="展开主导航"
+            aria-haspopup={mobile ? "dialog" : undefined}
+            aria-expanded={mobile && mobileOpen}
+            title="展开主导航"
+          >
+            <Icon name="menu" size={18} />
+            主导航
+          </button>
+          {current && <span className="min-w-0 truncate border-l border-line pl-3 text-body text-ink2">{clientChineseText(current.title, "当前页面")}</span>}
+        </div>
+      )}
+      {mobile ? mobileOpen && (
         <div
           {...mobileSurface}
           role="dialog"
@@ -362,7 +367,7 @@ export function SideNav({ entries: providedEntries }: { entries?: readonly Navig
           <button type="button" tabIndex={-1} aria-label="关闭主导航" className="absolute inset-0 cursor-default bg-black/55" onClick={() => setMobileOpen(false)} />
           <div className="relative h-full w-fit max-w-full">{nav}</div>
         </div>
-      ) : nav}
+      ) : mode !== "hidden" && nav}
       <LayoutControls
         open={layoutOpen}
         onClose={() => setLayoutOpen(false)}

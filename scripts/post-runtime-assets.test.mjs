@@ -8,7 +8,7 @@ import test from 'node:test';
 import {pathToFileURL} from 'node:url';
 import {copyRuntimeSources} from './pack-workspace-modules.mjs';
 const root=path.resolve(import.meta.dirname,'..'),product=JSON.parse(readFileSync(path.join(root,'product.manifest.json')));
-const shared=['scripts/tools/generation-quality.mjs','scripts/tools/lib/ai-production-defaults.ts','scripts/tools/rhythm-edit.mts','scripts/tools/rhythm-post.mts','scripts/tools/edit-entity.mts','scripts/tools/vision-entity.swift'];
+const shared=['scripts/tools/film-cover-clock.mts','scripts/tools/generation-quality.mjs','scripts/tools/lib/ai-production-defaults.ts','scripts/tools/rhythm-edit.mts','scripts/tools/rhythm-post.mts','scripts/tools/edit-entity.mts','scripts/tools/vision-entity.swift'];
 const video=['scripts/tools/edit-post.mts','scripts/tools/edit-cover.mts','scripts/tools/edit-package.mts','scripts/tools/lib/edit-rhythm.mts','scripts/tools/lib/frame-scan.mts','scripts/tools/lib/delivery-forms.mts'];
 const assets=[...shared,...(product.repository.endsWith('/WorkLoom-video-edit')?video:[])],hash=file=>createHash('sha256').update(readFileSync(file)).digest('hex');
 function temp(t){const directory=mkdtempSync(path.join(tmpdir(),'post runtime 中文 空格-'));t.after(()=>rmSync(directory,{recursive:true,force:true}));return directory;}
@@ -31,7 +31,7 @@ test('installed runtime preserves the actual quality, entity and rhythm dependen
  if(existsSync(path.join(root,'bundles/ai-video/library/root-list.mjs')))dependencies.push('bundles/ai-video/library/root-list.mjs');
  copyRuntimeSources(root,destination,dependencies);
  symlinkSync(path.join(root,'node_modules'),path.join(destination,'node_modules'),'dir');
- const modules=['scripts/tools/generation-quality.mjs','scripts/tools/rhythm-edit.mts','bundles/ai-video/connectors/color-bridge/entity-post.mjs','bundles/ai-video/connectors/post-bridge/rhythm-post.mjs'];
+ const modules=['scripts/tools/film-cover-clock.mts','scripts/tools/generation-quality.mjs','scripts/tools/rhythm-edit.mts','bundles/ai-video/connectors/color-bridge/entity-post.mjs','bundles/ai-video/connectors/post-bridge/rhythm-post.mjs'];
  const code=modules.map(ref=>`await import(${JSON.stringify(pathToFileURL(path.join(destination,ref)).href)});`).join('\n');
  const imported=program(process.execPath,['--import','tsx','--input-type=module','-e',code],{cwd:destination});assert.equal(imported.status,0,imported.stderr||imported.stdout);
  for(const ref of assets)assert.equal(hash(path.join(destination,ref)),hash(path.join(root,ref)),ref);

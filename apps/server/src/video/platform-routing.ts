@@ -47,7 +47,15 @@ export function resolvePlatformForIntent(
   explicit?: string | null,
 ): PlatformRoute {
   const request = text(explicit) || explicitPlatformFromMetadata(metadata);
-  const decision = resolvePlatformIntent(rawIntent, request || undefined);
+  const resolved = resolvePlatformIntent(rawIntent, request || undefined);
+  const brief = record(metadata?.brief);
+  const ratio = text(brief?.aspectRatio ?? brief?.aspect_ratio);
+  // 通用在 PRD 中是交付选择，不是封面平台。重入时须保留此选择及原画幅。
+  const neutral = request === "通用" || (!request && resolved.source === "default" && record(brief?.productionRequirements));
+  const decision: PlatformIntentDecision = neutral && ["16:9", "9:16", "1:1", "4:3"].includes(ratio)
+    ? { id: "通用", label: "通用", source: request ? "explicit" : "default", evidence: request,
+      reason: "按制作要求中的画幅交付，不套用发布平台预设", aspectRatio: ratio }
+    : resolved;
   const next: Record<string, unknown> = {
     ...(record(metadata) ?? {}),
     platform: decision.id,
@@ -58,5 +66,6 @@ export function resolvePlatformForIntent(
 
 /** 把平台制作口径写进供应商与生成端都能看到的需求正文（元数据可能被旧 vendor 忽略）。 */
 export function appendPlatformGuidance(intent: string, decision: PlatformIntentDecision): string {
+  if (decision.id === "通用") return `${intent}\n[平台制作口径 通用] 目标平台：通用。画幅 ${decision.aspectRatio}。声音遵循本次制作要求。`;
   return `${intent}${platformDeliveryGuidance(decision)}`;
 }

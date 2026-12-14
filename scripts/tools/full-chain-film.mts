@@ -34,6 +34,7 @@ import { AI_COLOR_POLICY_VERSION, type ContentColorDecision } from "../../packag
 import { resolveDeliveryVariants } from "../../packages/video-studio/src/deliver.js";
 import { auditRhythmPlan, rhythmSfxPlacements, type RhythmPlanInput } from "../../packages/video-studio/src/rhythm-plan.js";
 import { appendCinematicContract, auditCinematicContracts, buildCinematicContract, cinematicStyleRequested } from "../../packages/video-studio/src/cinematic-contract.js";
+import { publishCoverCard, offsetSidecar } from "./film-cover-clock.mjs";
 import { executeRhythmEdit, executeRhythmSound, rhythmMediaFacts, rhythmFileSha256 } from "./rhythm-edit.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { resumeOrSubmitVideoTask, videoTaskReceiptPath } from "../../packages/video-studio/src/video-task-receipt.js";
@@ -178,7 +179,10 @@ const ASPECT = arg("--aspect", typeof sourceDocument.aspect === "string" ? sourc
  */
 const REQUESTED_RESOLUTION = arg("--resolution", typeof sourceDocument.resolution === "string" ? sourceDocument.resolution : "1080p");
 const QUALITY_ARG = arg("--quality", "");
-if (!["720p", "1080p", "2160p"].includes(REQUESTED_RESOLUTION)) {
+const NATIVE_POST_480 = REQUESTED_RESOLUTION === "480p" && arg("--assembly-mode", "") === "post-only";
+if (NATIVE_POST_480 && (QUALITY_ARG === "uhd" || flag("--enhance") || arg("--enhance-engine-dir", "")))
+  throw new Error("NATIVE_480_EXPORT_CONFLICT: preserve the supplied 480p canvas");
+if (!NATIVE_POST_480 && !["720p", "1080p", "2160p"].includes(REQUESTED_RESOLUTION)) {
   throw new Error(`--resolution 不支持 ${REQUESTED_RESOLUTION}（可选 720p / 1080p / 2160p）`);
 }
 if (QUALITY_ARG && !["hd", "uhd"].includes(QUALITY_ARG)) {
@@ -202,17 +206,18 @@ function publicDeliveryPath(path: string): string {
   }
   return join(PUBLIC_RELEASE_DIR, rel);
 }
-/** 以短边为 720/1080/2160，四种交付画幅用同一个推导口径。 */
+/** Only local post assembly accepts 480p. Its initial canvas is checked against the input before editing. */
 function dimensionsFor(aspect: string, resolution: string): { width: number; height: number } {
   const shortEdge = Number(resolution.replace(/p$/, ""));
   const ratio: Record<string, [number, number]> = {
     "9:16": [9, 16], "16:9": [16, 9], "1:1": [1, 1], "4:5": [4, 5]
   };
   const pair = ratio[aspect];
-  if (!pair || ![720, 1080, 2160].includes(shortEdge)) {
+  if (!pair || ![720, 1080, 2160].includes(shortEdge) && !(NATIVE_POST_480 && shortEdge === 480)) {
     throw new Error(`不支持画幅/分辨率组合：${aspect} ${resolution}`);
   }
   const [x, y] = pair;
+  if (shortEdge === 480) return { width: 2 * Math.round(240 * x / Math.min(x, y)), height: 2 * Math.round(240 * y / Math.min(x, y)) };
   const width = Math.round(shortEdge * x / Math.min(x, y));
   const height = Math.round(shortEdge * y / Math.min(x, y));
   if (width % 2 !== 0 || height % 2 !== 0) throw new Error(`编码尺寸必须为偶数：${width}x${height}`);
@@ -416,6 +421,11 @@ const SUBTITLE_MODE = (() => {
 
 const VALID_STAGES = new Set(["cine-kb", "continuity", "micromotion", "spec", "plates", "material-gen", "surface-repair", "identity-check", "videos", "voice", "compose", "color", "subtitle", "danmaku", "bgm", "sfx", "cover", "mux", "master", "deliver", "revise"]);
 for (const stage of STAGES) if (!VALID_STAGES.has(stage)) throw new Error(`UNKNOWN_STAGE: ${stage}`);
+if (NATIVE_POST_480) {
+  const local = new Set(["compose", "color", "subtitle", "danmaku", "bgm", "sfx", "cover", "mux", "master", "deliver"]);
+  if (![...STAGES].some(stage => ["compose", "master", "deliver"].includes(stage)) || [...STAGES].some(stage => !local.has(stage)))
+    throw new Error("NATIVE_480_POST_ONLY: explicitly select local composition and post stages only");
+}
 if (STAGES.has("surface-repair") && (STAGES.size !== 1 || ONLY.length !== 1 || DRY_RUN)) {
   throw new Error("SURFACE_REPAIR_SCOPE: 必须仅选择一个已有成功渲染的镜头；本地修复不得同次触发生成或交付阶段");
 }
@@ -473,6 +483,9 @@ function pinGenerationSources(files: string[], ids: string[]): void {
     catch (error) { throw new Error(`COMPOSE_SOURCE_TIMELINE_UNREADABLE: ${ids[index]}: ${error instanceof Error ? error.message : String(error)}`); }
   });
   const native: [number, number] = [Math.max(...facts.map(row => row.width)), Math.max(...facts.map(row => row.height))];
+  if (NATIVE_POST_480 && facts.some(row => row.width !== OUTPUT_SIZE.width || row.height !== OUTPUT_SIZE.height
+    || Math.abs(row.fps - FPS) > 0.001))
+    throw new Error("NATIVE_480_SOURCE_MISMATCH: native dimensions and frame rate must match each provided shot");
   generationNativeResolution = native;
   if (!process.argv.includes("--resolution") && !process.argv.includes("--quality")) {
     // 4:2:0 export needs even axes. Pad upward by at most one pixel, never shrink the native picture.
@@ -495,7 +508,7 @@ function generationRequirements(hasVariants = false, hasGradedVariants = false):
 function generationArtifacts(scope: "master" | "delivery", masterFile: string,
   variants: Array<{ id: string; path: string; gradeProfile: string | null; gradeIntensity?: number; gradeLut?: string | null; colorSourceSha256?: string; colorDecision?: ContentColorDecision; cover?: { path: string; sha256: string } | null; bgm?: unknown }> = [],
   sidecars: string[] = []): Array<Record<string, any>> {
-  const requested = ["transitions", ...(STAGES.has("color") && COLOR_MODE !== "preserve" ? ["color"] : []),
+  const requested = ["transitions", ...(STAGES.has("cover") && !flag("--no-open-with-cover") ? ["cover"] : []), ...(STAGES.has("color") && COLOR_MODE !== "preserve" ? ["color"] : []),
     ...(STAGES.has("subtitle") && SUBTITLE_MODE !== "sidecar" ? ["subtitles"] : []),
     ...(DANMAKU_ENABLED && STAGES.has("danmaku") ? ["danmaku"] : []), ...(bgmManifestInfo?.layer === "on" ? ["bgm"] : [])];
   const artifacts: Array<Record<string, any>> = [{ id: "master", path: masterFile, media: "video", role: "master", requiredStages: requested, ...(COLOR_MODE === "preserve" ? { expectedColorCount: 0 } : {}), fps: FPS, durationSeconds: expectedMasterSeconds }];
@@ -603,6 +616,7 @@ if (ONLY.some((id) => !sourceIds.includes(id))) throw new Error("SHOT_SCOPE_UNKN
 
 const lineageComponentHash = productionHash({
   film: sha256FileSync(join(REPO_ROOT, "scripts/tools/full-chain-film.mts")),
+  coverClock: sha256FileSync(join(REPO_ROOT, "scripts/tools/film-cover-clock.mts")),
   surfaceRepair: sha256FileSync(join(REPO_ROOT, "packages/video-studio/src/video-surface-repair.ts")),
   videoReceipt: sha256FileSync(join(REPO_ROOT, "packages/video-studio/src/video-task-receipt.ts")),
 });
@@ -4275,6 +4289,7 @@ if (STAGES.has("voice") && !DRY_RUN) {
 }
 
 /* ---------- ④ 合成母版 ---------- */
+let measuredBody: Array<{ shotId: string; atSeconds: number; frames: number }> = [];
 let master = join(POST_DIR, "master-raw.mp4");
 if (STAGES.has("compose") && DRY_RUN) {
   log("dry-run：跳过合成与本地逐镜增强，不产出可误认作正式 UHD 的视频");
@@ -4491,6 +4506,29 @@ if (STAGES.has("compose") && !DRY_RUN) {
       , ...(flag("--accept-av-sync-drift") ? ["--accept-av-sync-drift"] : [])
     ]);
     const info = existsSync(master) ? probe(master) : {};
+    if (result.ok) {
+      const clock = JSON.parse(readFileSync(master.replace(/\.mp4$/i, ".av-sync.json"), "utf8")) as {
+        outputSha256: string; shotCount: number; retimeFactor: number; timelineSeconds: number[]; outputVideoDurationSec: number;
+        cuts: Array<{ at: number; enteringShot: number }>; inputBindings: Array<{ sha256: string }> };
+      if (clock.shotCount !== requestedOrder.length || clock.timelineSeconds?.length !== clock.shotCount
+          || clock.inputBindings?.length !== clock.shotCount || clock.cuts?.length !== clock.shotCount - 1
+          || clock.outputSha256 !== sha256FileSync(master) || clock.retimeFactor !== 1
+          || !(clock.outputVideoDurationSec > 0) || clock.cuts.some((cut, index) => cut.enteringShot !== index + 2
+            || !(cut.at > (clock.cuts[index - 1]?.at ?? 0) && cut.at < clock.outputVideoDurationSec)))
+        throw new Error("COMPOSE_CLOCK_MISMATCH");
+      CUT_GRID = clock.cuts.map(cut => cut.at);
+      const byId = new Map(shots.map(shot => [shot.shotId, shot]));
+      measuredBody = requestedOrder.map((shotId, index) => {
+        const frames = Math.round(clock.timelineSeconds[index]! * FPS);
+        if (!Number.isSafeInteger(frames) || frames < 1 || clock.inputBindings[index]?.sha256 !== sha256FileSync(composeClips[index]!))
+          throw new Error(`COMPOSE_INPUT_CLOCK_MISMATCH: ${shotId}`);
+        return { shotId, atSeconds: index ? CUT_GRID[index - 1]! : 0, frames };
+      });
+      if (sourceDocument.rhythmPlan && Math.abs(clock.outputVideoDurationSec - expectedMasterSeconds) > 1 / FPS + 0.005)
+        throw new Error("RHYTHM_COMPOSE_CLOCK_DRIFT");
+      // Reuse-assembly may change order. Keep subtitles and downstream cues on the measured sequence.
+      shots.splice(0, shots.length, ...measuredBody.map(row => ({ ...byId.get(row.shotId)!, duration: row.frames / FPS })));
+    }
     const verdict = result.ok ? await reviewStage({
       stage: "compose", projectId: PROJECT,
       artifacts: [{ path: master, kind: "video", probe: info }],
@@ -4993,6 +5031,11 @@ if (STAGES.has("sfx") && !flag("--no-sfx") && sourceDocument.rhythmPlan !== unde
 }
 
 /* ---------- ⑨ 封面：一次请求取帧 + 正式字体与版式变换 ---------- */
+let cardOffsetSeconds = 0;
+function masterTimeline() {
+  return { fps: FPS, introFrames: Math.round(cardOffsetSeconds * FPS),
+    shots: measuredBody.map(row => ({ ...row, atSeconds: row.atSeconds + cardOffsetSeconds })) };
+}
 if (STAGES.has("cover") && existsSync(colored) && !DRY_RUN) {
   const started = Date.now(), coverPng = join(OUT_DIR, `${PROJECT}-cover.png`);
   const coverSpec = getCoverSpec(COVER_PLATFORM_ARG || arg("--platform", "抖音"));
@@ -5001,41 +5044,40 @@ if (STAGES.has("cover") && existsSync(colored) && !DRY_RUN) {
     buildCover: (options: Record<string, unknown>) => Promise<{ output: string; width: number; height: number;
       sha256: string; bytes: number; at: number; frame: string; assPath: string; checks: Array<{ kind: string; ok: boolean }> }>;
   };
-  rememberInputs("cover", [colored]);
+  const design = { schema: "matrix.cover/v1", platform: coverSpec.id, canvas: coverResolution, sourceSha256: sha256FileSync(colored),
+    title: String(arg("--cover-hook", shotlist.title ?? PROJECT)).trim(), subtitle: arg("--cover-subtitle", "").trim(),
+    at: Number(arg("--cover-at", "0.35")), prepend: !flag("--no-open-with-cover") };
+  if (!design.title || !Number.isFinite(design.at) || design.at < 0 || design.at > 1) throw new Error("COVER_RECIPE_INVALID");
+  const recipe = join(POST_DIR, `cover-request-${randomUUID()}.json`);
+  writeFileSync(recipe, JSON.stringify(design), { flag: "wx" });
+  rememberInputs("cover", [colored, recipe]);
   const result = await post.buildCover({ input: colored, output: coverPng,
-    project: { projectId: PROJECT, title: arg("--cover-hook", shotlist.title ?? PROJECT), platform: coverSpec.id },
-    variant: { id: "main", cover: { at: Number(arg("--cover-at", "0.35")), subtitle: arg("--cover-subtitle", "") } },
+    project: { projectId: PROJECT, title: design.title, platform: coverSpec.id },
+    variant: { id: "main", cover: { at: design.at, subtitle: design.subtitle } },
     resolution: coverResolution, platform: coverSpec.id, bins: { ffmpeg: FFMPEG, ffprobe: FFPROBE }, workDir: POST_DIR });
   const verdict = await reviewStage({ stage: "cover", projectId: PROJECT,
     artifacts: [{ path: coverPng, kind: "image" }], deterministic: [
+      { id: "cover-recipe", hard: true, pass: result.sha256 === sha256FileSync(coverPng)
+          && ["cover_size", "cover_title_present", "cover_layout", "cover_requested_frame"].every(kind => result.checks.some(c => c.kind === kind && c.ok)),
+        detail: "同一稿件的封面、标题、版式与取帧回执" },
       { id: "cover-size", pass: result.width === coverResolution[0] && result.height === coverResolution[1],
         hard: true, detail: `请求 ${coverResolution.join("x")}，实际 ${result.width}x${result.height}` }],
     context: { qualityReviewed: false, platform: coverSpec.id }, env: ENV });
   record({ stage: "cover", shotId: null, invoked: true, ok: verdict.approved, cached: false, degraded: false,
     attempt: 1, ms: Date.now() - started, artifact: coverPng,
-    evidence: { ...result, qualityReviewed: false, designVia: "requested-recipe-once", source: colored,
+    evidence: { ...result, design, qualityReviewed: false, designVia: "requested-recipe-once", source: colored,
       coverPlatform: { id: coverSpec.id, canvas: coverSpec.canvas }, outputFiles: [result.frame, result.assPath] }, verdict });
   if (!verdict.approved) throw new Error(`COVER_POST_FAILED: ${verdict.reason}`);
   if (!flag("--no-open-with-cover") && existsSync(scored)) {
-    const card = join(POST_DIR, "cover", "cover-card.mp4"), withCover = join(OUT_DIR, `${PROJECT}-with-cover.mp4`);
+    const withCover = join(OUT_DIR, `${PROJECT}-with-cover.mp4`);
     rememberInputs("cover-intro", [coverPng, scored]);
-    run(FFMPEG, ["-y", "-loop", "1", "-t", "1.2", "-i", coverPng,
-      "-f", "lavfi", "-t", "1.2", "-i", "anullsrc=r=48000:cl=stereo",
-      "-vf", `scale=${OUTPUT_SIZE.width}:${OUTPUT_SIZE.height}:force_original_aspect_ratio=decrease,pad=${OUTPUT_SIZE.width}:${OUTPUT_SIZE.height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${FPS},format=yuv420p`,
-      "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-      "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-shortest", card]);
-    run(FFMPEG, ["-y", "-i", card, "-i", scored,
-      "-filter_complex", "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]",
-      "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-      "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", withCover]);
-    const receipt = inspectPostInput({ file: withCover, ffprobe: FFPROBE });
-    if (receipt.width !== OUTPUT_SIZE.width || receipt.height !== OUTPUT_SIZE.height) throw new Error("COVER_INTRO_EXPORT_DIMENSIONS_INVALID");
+    const receipt = await publishCoverCard({ body: scored, still: coverPng, output: withCover, fps: FPS, ffmpeg: FFMPEG, ffprobe: FFPROBE });
+    if (receipt.after.width !== OUTPUT_SIZE.width || receipt.after.height !== OUTPUT_SIZE.height) throw new Error("COVER_INTRO_EXPORT_DIMENSIONS_INVALID");
     scored = withCover;
-    expectedMasterSeconds = Number(receipt.durationSec ?? expectedMasterSeconds + 1.2);
+    cardOffsetSeconds = receipt.offsetSeconds;
+    expectedMasterSeconds += cardOffsetSeconds;
     record({ stage: "cover-intro", shotId: null, invoked: true, ok: true, cached: false, degraded: false,
-      attempt: 1, ms: Date.now() - started, artifact: withCover,
-      evidence: { coverPng, card, durationSec: receipt.durationSec, outputSha256: receipt.sha256,
-        qualityReviewed: false, outputFiles: [card] }, verdict: null });
+      attempt: 1, ms: Date.now() - started, artifact: withCover, evidence: { ...receipt, coverPng }, verdict: null });
   }
 }
 
@@ -5054,6 +5096,27 @@ if (!subtitleSidecar && SUBTITLE_MODE !== "burn" && stageApproved("subtitle")) {
     const timelineOk = doc.checks?.some((check) => check.kind === "timeline_readback" && check.ok === true) === true;
     if (timelineOk) subtitleSidecar = { dir: sidecarDir, srt, ass, manifest, timelineOk };
   }
+}
+if (subtitleSidecar && cardOffsetSeconds > 0 && !DRY_RUN) {
+  const bodyDir = subtitleSidecar.dir, dir = join(POST_DIR, `publication-subtitles-${randomUUID()}`);
+  const names = readdirSync(bodyDir).filter(name => name.startsWith(`${PROJECT}.`) && /\.(srt|vtt|ass)$/i.test(name));
+  const files = names.map(name => join(bodyDir, name));
+  const token = generationQuality.begin("subtitles", "cover-sidecars", [scored, ...files],
+    { mode: "cover-sidecars", request: { offsetSeconds: cardOffsetSeconds } });
+  mkdirSync(dir, { recursive: false });
+  let cueCount = 0;
+  const written = names.map(name => {
+    const source = join(bodyDir, name), target = join(dir, name);
+    const translated = offsetSidecar(readFileSync(source, "utf8"), name, cardOffsetSeconds);
+    writeFileSync(target, translated.text, { flag: "wx" });
+    cueCount += translated.cueCount;
+    return { name, sourceSha256: sha256FileSync(source), sha256: sha256FileSync(target), cueCount: translated.cueCount };
+  });
+  const manifest = join(dir, `${PROJECT}.subtitle-manifest.json`);
+  writeFileSync(manifest, JSON.stringify({ schema: "matrix.cover-sidecars/v1", offsetSeconds: cardOffsetSeconds, files: written }, null, 2), { flag: "wx" });
+  generationQuality.finish(token, { outputs: [...names.map(name => join(dir, name)), manifest],
+    execution: { tool: "film-cover-clock", exitCode: 0, cueCount, offsetSeconds: cardOffsetSeconds, qualityReviewed: false } });
+  subtitleSidecar = { ...subtitleSidecar, dir, srt: join(dir, basename(subtitleSidecar.srt)), ass: join(dir, basename(subtitleSidecar.ass)), manifest };
 }
 let softsubFile: string | null = null;
 if (STAGES.has("mux") && subtitleSidecar && existsSync(scored) && !DRY_RUN) {
@@ -5238,7 +5301,7 @@ if (STAGES.has("master") && !STAGES.has("deliver") && !DRY_RUN) {
   const content = [...new Set([...media.filter(file => file.startsWith(OUT_DIR + sep)), ...sidecars, ...accepted.files])];
   const manifestFile = join(OUT_DIR, `${PROJECT}-delivery-manifest.json`);
   const manifest = { schemaVersion: "workloom.generation-delivery/v1", projectId: PROJECT, scope: "master",
-    masterOnly: true, deliveryPolicy: "single-master", variants: [],
+    masterOnly: true, deliveryPolicy: "single-master", variants: [], masterTimeline: masterTimeline(),
     deliverable: { path: publicDeliveryPath(deliverablePath), sha256: await sha256UhdAsset(deliverablePath) },
     assets: await Promise.all(content.map(async file => ({ path: publicDeliveryPath(file), sha256: await sha256UhdAsset(file) }))),
     generationQuality: accepted.manifest, qualityReport: { path: relative(OUT_DIR, accepted.qualityFile.path), sha256: accepted.qualityFile.sha256 } };
@@ -5413,7 +5476,7 @@ if (STAGES.has("deliver") && !DRY_RUN && (QUALITY !== "uhd" || masterApprovedFor
     variantAxes,
     samples,
     at: stamp()
-  }), assets: assetHashes, generationQuality: deliveryGenerationQuality.manifest,
+  }), assets: assetHashes, masterTimeline: masterTimeline(), generationQuality: deliveryGenerationQuality.manifest,
   colorPolicy: { version: AI_COLOR_POLICY_VERSION, masterMode: COLOR_MODE,
     commonSourceSha256: variantColorSourceSha256, independentVariants: true },
   qualityReport: { path: relative(OUT_DIR, deliveryGenerationQuality.qualityFile.path), sha256: deliveryGenerationQuality.qualityFile.sha256 }, quality: {

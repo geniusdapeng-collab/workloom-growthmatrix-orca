@@ -47,6 +47,8 @@ class HealthMonitor extends EventEmitter {
    * @param {Object} agent - Agent实例
    */
   registerAgent(agentId, agent) {
+    const previous = this.agents.get(agentId);
+    if (previous?._keepAliveTimer) clearInterval(previous._keepAliveTimer);
     this.agents.set(agentId, {
       instance: agent,
       health: {
@@ -91,7 +93,7 @@ class HealthMonitor extends EventEmitter {
     }
 
     // 更新心跳
-    health.lastHeartbeat = Date.now();
+    this.updateHeartbeat(agentId);
   }
 
   /**
@@ -103,6 +105,11 @@ class HealthMonitor extends EventEmitter {
     const agentInfo = this.agents.get(agentId);
     if (!agentInfo) return;
     agentInfo.health.lastHeartbeat = Date.now();
+    if (agentInfo.health.status === 'dead' && !agentInfo.restarting) {
+      agentInfo.alerted = false;
+      agentInfo.suspended = false;
+      agentInfo.health.status = 'healthy';
+    }
   }
 
   /**
@@ -117,6 +124,7 @@ class HealthMonitor extends EventEmitter {
       `[HealthMonitor] 🧩 setLongTaskMode called: agent=${agentId}, enabled=${enabled}, timeoutMs=${timeoutMs}, at=${new Date().toISOString()}`
     );
     const agentInfo = this.agents.get(agentId);
+    if (this.stopped) return;
     if (!agentInfo) {
       console.warn(`[HealthMonitor] ⚠️ setLongTaskMode: Agent ${agentId} 未注册`);
       return;
@@ -218,7 +226,9 @@ class HealthMonitor extends EventEmitter {
    * 检查所有Agent
    */
   _checkAllAgents() {
+    if (this.stopped) return;
     for (const [agentId, agentInfo] of this.agents.entries()) {
+      if (agentInfo.restarting || agentInfo.suspended) continue;
       const health = agentInfo.health;
       const now = Date.now();
 
@@ -256,10 +266,13 @@ class HealthMonitor extends EventEmitter {
    * 处理无响应Agent
    */
   _handleDeadAgent(agentId, reason) {
-    console.error(`[HealthMonitor] 💀 _handleDeadAgent agentId=${agentId}, reason=${reason} @ ${new Date().toISOString()}`);
+
     const agentInfo = this.agents.get(agentId);
     if (!agentInfo) return;
 
+    if (this.stopped || agentInfo.restarting || agentInfo.suspended) return;
+    if (agentInfo.alerted) return this._restartAgent(agentId);
+    agentInfo.alerted = true;
     agentInfo.health.status = 'dead';
     console.error(`[HealthMonitor] 💀 Agent死亡: ${agentId}, 原因: ${reason}`);
 
@@ -322,7 +335,14 @@ class HealthMonitor extends EventEmitter {
     const agentInfo = this.agents.get(agentId);
     if (!agentInfo) return;
 
+    if (this.stopped || agentInfo.restarting || agentInfo.suspended) return;
+    if (typeof agentInfo.instance?.restart !== 'function') {
+      agentInfo.suspended = true;
+      console.warn(`[HealthMonitor] ${agentId} 未实现重启，保留故障状态，停止重复告警`);
+      return;
+    }
     if (agentInfo.health.restartCount >= this.maxRestartAttempts) {
+      agentInfo.suspended = true;
       console.error(`[HealthMonitor] ❌ Agent ${agentId} 重启次数已达上限(${this.maxRestartAttempts})，停止自动重启`);
       this.emit('alert', {
         level: 'critical',
@@ -336,12 +356,13 @@ class HealthMonitor extends EventEmitter {
     agentInfo.health.restartCount++;
     console.log(`[HealthMonitor] 🔄 尝试重启Agent: ${agentId} (第${agentInfo.health.restartCount}次)`);
 
+    agentInfo.restarting = true;
     try {
-      // 调用Agent的重启方法（如果有）
-      if (agentInfo.instance && typeof agentInfo.instance.restart === 'function') {
-        await agentInfo.instance.restart();
-      }
-
+      const restarted = await agentInfo.instance.restart();
+      if (this.stopped || this.agents.get(agentId) !== agentInfo) return;
+      if (restarted === false) throw new Error("重启被拒绝");
+      agentInfo.alerted = false;
+      agentInfo.health.avgLatency = 0;
       // 重置健康状态
       agentInfo.health.status = 'healthy';
       agentInfo.health.lastHeartbeat = Date.now();
@@ -357,7 +378,9 @@ class HealthMonitor extends EventEmitter {
       });
 
     } catch (error) {
-      console.error(`[HealthMonitor] ❌ Agent重启失败: ${agentId}, ${error.message}`);
+      console.error(`[HealthMonitor] ❌ Agent重启失败: ${agentId}, ${error instanceof Error ? error.message : "未知异常"}`);
+    } finally {
+      agentInfo.restarting = false;
     }
   }
 
@@ -445,6 +468,8 @@ class HealthMonitor extends EventEmitter {
    * 【修复 P1-3】同时清理所有 Agent 的保活定时器，防止进程无法退出
    */
   stop() {
+    if (this.stopped) return;
+    this.stopped = true;
     if (this._monitorInterval) {
       clearInterval(this._monitorInterval);
       this._monitorInterval = null;

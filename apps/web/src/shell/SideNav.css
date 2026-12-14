@@ -1,0 +1,29 @@
+/* Keep the launcher and the scrollable page in separate rows. The launcher
+   stays mounted under the open drawer so focus and scroll return in place. */
+[data-workloom-client="b-pc"]:has(> .wl-nav-launcher) {
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+}
+
+.wl-nav-launcher {
+  padding-top: max(0.25rem, env(safe-area-inset-top));
+  padding-right: calc(var(--wl-assistant-compact) + 0.75rem);
+}
+
+.wl-nav-launcher ~ .wl-page-host {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The shared modal manager locks body scroll. The page has its own scrollport
+   in this layout, so its scrollbar must also ignore input behind the drawer. */
+.wl-nav-launcher ~ .wl-page-host[inert] {
+  overflow: hidden;
+}
+
+/* Desktop navigation is sticky in the window. Horizontal clipping must not
+   create a second scrollport that strands it above a long document. */
+[data-workloom-client="b-pc"]:has(> .wl-side-navigation) {
+  overflow-x: clip;
+}

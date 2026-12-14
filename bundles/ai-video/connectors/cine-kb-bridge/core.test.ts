@@ -2,7 +2,7 @@
  * 摄影知识库连接器测试（2026-09-24）
  *
  * 覆盖三件事：
- *  ① 全库可解析：19 篇 / 每篇第六章都有映射条目 / 索引引用的篇目不得缺（缺就报缺，不静默）；
+ *  ① 全库可解析：20 篇 / 每篇第六章都有映射条目 / 索引引用的篇目不得缺（缺就报缺，不静默）；
  *  ② 光圈顾问：按场景给档位（日景人像 f/2.8–4、夜景人像 f/1.4–1.8、风光 f/8–11、合影 f/5.6–8、星芒 f/16）；
  *  ③ 自动注入纪律：≤3 条、每字段一条、**不写 f 值**（KB 总则：模型只认画面语言），
  *     且日景镜头不得被注入日落/夜景配方（真机事故回归）。
@@ -11,7 +11,7 @@ import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { enrichShotCard, injectionContext, kbStatus, loadKb, recommendAperture } from "./core.mjs";
+import { enrichShotCard, injectionContext, kbStatus, loadKb, recommendAperture, selectEntries } from "./core.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const KB_DIR = resolve(here, "../../library/cinematography-kb");
@@ -19,10 +19,19 @@ const KB_DIR = resolve(here, "../../library/cinematography-kb");
 const kb = loadKb(KB_DIR);
 
 describe("摄影知识库：解析", () => {
-  it("19 篇全部可解析，第六章都有可调用映射，索引无缺篇", () => {
+  it("20 篇全部可解析，第六章都有可调用映射，索引无缺篇", () => {
     expect(existsSync(KB_DIR)).toBe(true);
     const status = kbStatus(kb);
-    expect(status.topics).toBe(19);
+    const expected = [
+      "CINE-001", "CINE-002", "CINE-003", "COLOR-001", "COLOR-002", "HUMAN-001",
+      "LIGHT-001", "LIGHT-002", "LIGHT-003", "NARR-001", "OPTICS-001", "OPTICS-002",
+      "OPTICS-003", "OPTICS-004", "PHYS-001", "PHYS-002", "SCENE-001", "SCENE-002",
+      "STYLE-001", "STYLE-002"
+    ];
+    expect(status.topics).toBe(20);
+    expect(kb.index.topics.map((topic) => topic.id).sort()).toEqual(expected);
+    expect(kb.topics.map((topic) => topic.id).sort()).toEqual(expected);
+    expect(status.untrackedTopics).toEqual([]);
     expect(status.missingTopics).toEqual([]);
     expect(status.topicsWithEmptyMappings).toEqual([]);
     expect(status.entries).toBeGreaterThan(300);
@@ -34,6 +43,58 @@ describe("摄影知识库：解析", () => {
     expect(narr.entries.every((e) => e.kind === "recipe")).toBe(true);
     expect(narr.reverseEntries.length).toBeGreaterThan(5);
     for (const row of narr.reverseEntries) expect(row.emotion.length).toBeGreaterThan(0);
+  });
+});
+
+describe("CINE-003 子弹时间与时间切片", () => {
+  it("九章齐全，第六章包含不同意图的中英提示词，技术参数不进入提示词", () => {
+    const topic = kb.topics.find((item) => item.id === "CINE-003")!;
+    expect(topic.chapters.map((chapter) => chapter.numeral)).toEqual([..."一二三四五六七八九"]);
+    expect(topic.chapters[5]!.title).toContain("映射表");
+    expect(topic.unknownTables).toEqual([]);
+    expect(topic.entries.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(topic.entries.map((row) => row.intent)).size).toBe(topic.entries.length);
+    for (const row of topic.entries) {
+      expect(row.kind).toBe("prompt");
+      expect(row.zh).toMatch(/[一-龥]/);
+      expect(row.en).toMatch(/[a-z]/i);
+      expect(row.zh + row.en).not.toMatch(/f\/\d|ISO\s*\d|快门\s*\d|shutter\s*\d/i);
+    }
+  });
+
+  it.each(["子弹时间", "时间切片", "环绕定格", "主体近冻结", "bullet time", "time slice"])(
+    "直接检索 %s 命中主体时间与摄影机运动的画面写法",
+    (query) => {
+      const result = selectEntries(kb, { director_instruction: query });
+      const hits = result.picks.filter((row) => row.topicId === "CINE-003");
+      expect(hits.length).toBeGreaterThan(0);
+      expect(hits.map((row) => row.zh).join("")).toMatch(/主体|摄影机|视差/);
+    }
+  );
+
+  const withoutTimeSlice = {
+    ...kb,
+    index: { ...kb.index, topics: kb.index.topics.filter((topic) => topic.id !== "CINE-003") },
+    topics: kb.topics.filter((topic) => topic.id !== "CINE-003")
+  };
+  it.each([
+    { scene: "白天室内口播", character: "讲解员", camera_movement: "固定机位" },
+    { scene: "桌面产品", action: "匀速旋转", camera_movement: "缓慢环绕" },
+    { scene: "无人湖面空镜", action: "慢动作水滴落下", camera_movement: "缓慢推近" },
+    { scene: "街道", character: "演员", action: "行走", director_instruction: "不要子弹时间" },
+    { scene: "舞台", character: "舞者", director_instruction: "时间切片，主体近冻结" }
+  ])("检索不自动改写运镜或动作 %j", (shot) => {
+    const prior = enrichShotCard(withoutTimeSlice, shot);
+    const actual = enrichShotCard(kb, shot);
+    expect(actual.trace.status).not.toBe("unverified");
+    expect(actual.trace.picks).toEqual(prior.trace.picks);
+    expect(actual.trace.applied).toEqual(prior.trace.applied);
+    expect(actual.trace.picks.some((row) => row.topicId === "CINE-003")).toBe(false);
+    // 溯源包含随知识库变化的散列，逐字段比较实际下发的正文。
+    const fields = (card: Record<string, unknown>) => Object.fromEntries(
+      Object.entries(card).filter(([key]) => key !== "_workloomEnhancements")
+    );
+    expect(fields(actual.card)).toEqual(fields(prior.card));
   });
 });
 

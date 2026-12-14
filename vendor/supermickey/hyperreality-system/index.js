@@ -24,7 +24,7 @@ const { OpeningTitleOptimizer } = require('./engines/production-engine/agents/op
 const { PortraitResolver } = require('./engines/portrait-resolver');
 // ⭐ v2.8.0: 定妆照工作室（定妆照生成环节，产出固定交付项"定妆照集"）
 const { PortraitStudio } = require('./engines/portrait-studio');
-const { routeAndEnhance } = require('./skills/hollywood-cinematography/cinematography-skill-router');
+const { routeAndEnhance, inspectSkillEvidence, recordSkillUsage } = require('./skills/hollywood-cinematography/cinematography-skill-router');
 const { FieldGuard } = require('./engines/field-guard');
 const ErrorCodes = require('./config/error-codes');
 const AUDIT_STANDARDS = require('./config/audit-standards');
@@ -615,6 +615,11 @@ class HyperrealitySystem {
          * 这里在确认门之前用 Brief 口径覆盖，并标注口径来源，让人/监制看到的是同一套数字。
          */
         this._applyBriefProfile(themeResult, metadata);
+        const explicitIntensity = metadata.creativeIntensity;
+        if (typeof explicitIntensity === 'number' && Number.isFinite(explicitIntensity)
+            && explicitIntensity >= 0 && explicitIntensity <= 1) {
+          for (const task of themeResult.tasks) task.creative_style = explicitIntensity;
+        }
 
         result.stages.creativeTheme = {
           data: themeResult,
@@ -1772,145 +1777,6 @@ class HyperrealitySystem {
         }
       }
 
-      // ========== 🆕 好莱坞导演技能注入（fix-1B：注入 25 字段提示词内部） ==========
-      console.log('\n🎬 [Director Skills] 好莱坞导演技能注入...');
-      try {
-        const { enhancedShots, report } = routeAndEnhance(productionResult.shots, {
-          minScore: 5,
-          maxSkillsPerShot: 2
-        });
-
-        // 【fix-1B】技能增强写进 25 字段提示词内部，替换旧的"裸贴 prompt 末尾"
-        // 旧写法在 MERGE-GUARD 与报告格式化下不可见、不生效
-        const _injectSkillIntoPromptFields = (shot) => {
-          const skills = shot._appliedSkills;
-          if (!skills || skills.length === 0 || !shot.prompt) return shot;
-          const skillTag = skills.map(s => `${s.type}_${s.director}_${s.emotion}${s.fallback ? '(回退匹配)' : ''}`).join('、');
-          const skillRef = `【技能增强】本镜技法参考好莱坞技能库：${skillTag}，运镜与光影按该导演该情绪的标准手法执行`;
-          let p = shot.prompt;
-          if (/【导演意图】/.test(p)) {
-            p = p.replace(/(【导演意图】[^【]*)/, `$1${skillRef}；`);
-          } else {
-            p = skillRef + '。 | ' + p;
-          }
-          if (shot._skillForbidden && /【负面约束】/.test(p)) {
-            p = p.replace(/(【负面约束】[^【]*)/, `$1, ${shot._skillForbidden}`);
-          }
-          shot.prompt = p;
-          return shot;
-        };
-        productionResult.shots = enhancedShots.map(_injectSkillIntoPromptFields);
-
-        // 【fix-1B】同步 prompt 文本到 prompts 数组（旧版只同步两个元数据键）
-        const oldShots = productionResult.shots;
-        productionResult.shots = this.dualSync.immutableUpdate(oldShots, productionResult.shots);
-        this.dualSync.syncShotsToPrompts('DirectorSkills', productionResult.shots, productionResult.prompts, [
-          'prompt', 'directorStyle', '_appliedSkills'
-        ]);
-
-        console.log(`   ✅ 导演技能注入完成`);
-        console.log(`      增强镜头: ${report.enhancedShots}/${report.totalShots}`);
-        console.log(`      使用技能: ${report.skillsUsed.length}个`);
-        if (report.skillsUsed.length > 0) {
-          console.log(`      技能列表: ${report.skillsUsed.slice(0, 5).join(', ')}${report.skillsUsed.length > 5 ? '...' : ''}`);
-        }
-
-        result.stages.directorSkills = {
-          enhancedShots: report.enhancedShots,
-          totalShots: report.totalShots,
-          skillsUsed: report.skillsUsed,
-          details: report.details
-        };
-      } catch (err) {
-        console.warn(`   ⚠️ 导演技能注入失败: ${err.message}`);
-        result.errors.push({ stage: 'DirectorSkills', message: err.message });
-      }
-
-      // 【架构-L4】技能命中遥测：append 到 usage-stats.jsonl，供淘汰零命中技能、发现覆盖空洞【fix-3D】
-      try {
-        const statsPath = require('path').join(__dirname, 'skills/hollywood-cinematography/usage-stats.jsonl');
-        const record = {
-          run_id: this._runId, ts: new Date().toISOString(),
-          title: metadata.title, shots: (result.stages.skillPrematch || [])
-        };
-        require('fs').appendFileSync(statsPath, JSON.stringify(record) + '\n');
-      } catch (_) { /* 遥测失败不影响主流程 */ }
-
-      // ========== P2-5: Director Optimization Agent 导演优化 ==========
-      if (this.directorOptimizationAgent.enabled) {
-        console.log('\n🎬 [DirectorOptimizationAgent] 导演优化...');
-        try {
-          // 🐼 [PandaCineForge] F4: 导演优化前 - 导演技能注入
-          if (this.pandaAdapter.enabled) {
-            console.log('\n🐼 [PandaCineForge] F4 导演技能注入...');
-            try {
-              const directorSkills = await this.pandaAdapter.recall({
-                call_id: `pcf_f4_${Date.now()}`,
-                caller_agent: 'VisualLanguage',
-                route_fields: {
-                  module_target: ['MyStudio.VisualLanguage'],
-                  cinematic_role: 'visual_language',
-                  deliverable_type: 'color_script',
-                  project_stage: 'production',
-                  sub_domain: metadata.videoType || 'cinema'
-                },
-                context: {
-                  project_id: metadata.projectId || 'default',
-                  caller_agent: 'VisualLanguage',
-                  upstream_deliverable: 'shotlist_v1'
-                },
-                query_text: `${(metadata._pandaVisualSkills?.skills || [])[0]?.name || '导演技巧'} 视觉设计 镜头语言`,
-                recall_mode: 'fast',
-                topk: 2
-              });
-              if (directorSkills.status === 'hit' || directorSkills.status === 'forged') {
-                metadata._pandaDirectorSkills = directorSkills;
-                console.log(`   ✅ 导演技能注入: ${directorSkills.skills?.length || 0} 个技能 | 来源: ${directorSkills.source_layer}`);
-              }
-            } catch (err) {
-              console.warn(`   ⚠️ PandaCineForge F4 失败: ${err.message}`);
-            }
-          }
-
-          const optResult = await this.directorOptimizationAgent.optimize(productionResult.shots, metadata);
-
-          if (optResult.improved) {
-            const oldShots = productionResult.shots; // 【v2.1.6-fix-bug37】保存旧 shots 用于元数据保留
-            productionResult.shots = optResult.shots;
-
-            // 【v2.1.6-fix-bug37】不可变更新保留元数据
-            productionResult.shots = this.dualSync.immutableUpdate(oldShots, productionResult.shots);
-            console.log(`   ✅ 导演优化完成: ${optResult.score.toFixed(2)}/5.0 (迭代 ${optResult.iterations} 次)`);
-          } else {
-            console.log(`   ✅ 导演优化检查通过: ${optResult.score.toFixed(2)}/5.0`);
-          }
-
-          result.stages.directorOptimization = {
-            score: optResult.score,
-            iterations: optResult.iterations,
-            improved: optResult.improved,
-            threshold: this.directorOptimizationAgent.threshold
-          };
-
-          // P1-4: EventBus 记录
-          this.eventBus.emit('directorOptimization.completed', {
-            layerId: 'layer-2-director',
-            score: optResult.score,
-            improved: optResult.improved,
-            timing: Date.now()
-          });
-        } catch (err) {
-          console.warn(`   ⚠️ DirectorOptimizationAgent 失败: ${err.message}`);
-          result.errors.push({ stage: 'DirectorOptimizationAgent', message: err.message });
-
-          this.eventBus.emit('directorOptimization.failed', {
-            layerId: 'layer-2-director',
-            error: err.message,
-            timing: Date.now()
-          });
-        }
-      }
-
       // ========== P2-1: MicroMotion 微动作增强 ==========
       if (this.microMotionAdapter.enabled) {
         console.log('\n🎭 [MicroMotion] 微动作增强...');
@@ -2158,7 +2024,14 @@ class HyperrealitySystem {
       if (!options.skipPromptReview) {
         console.log('\n📝 [提示词审核] 等待人工确认...');
 
-        const promptConfirmation = await this._confirmPrompts(productionResult.prompts);
+        // The host may rewrite a private draft during G6. Observe once after
+        // that boundary, on the exact prompt array that continues to G7.
+        let promptConfirmation;
+        try {
+          promptConfirmation = await this._confirmPrompts(productionResult.prompts);
+        } finally {
+          await this._reportDirection(productionResult, result, promptConfirmation?.approved === true);
+        }
         result.confirmations.prompts = promptConfirmation;
 
         // 【v2.1.16-fix】累加等待时间并补偿全局截止（与其余三个确认点对齐）
@@ -2181,6 +2054,7 @@ class HyperrealitySystem {
         console.log('   ✅ 提示词已确认,继续渲染');
       } else {
         console.log('\n⚠️ [提示词审核] 跳过(调试模式)');
+        await this._reportDirection(productionResult, result, false);
         result.confirmations.prompts = { approved: true, skipped: true };
       }
 
@@ -2702,7 +2576,6 @@ class HyperrealitySystem {
           (metadata._pandaScriptSkills?.skills || [])[0]?.skill_id,
           (metadata._pandaVisualSkills?.skills || [])[0]?.skill_id,
           (metadata._pandaPostSkills?.skills || [])[0]?.skill_id,
-          (metadata._pandaDirectorSkills?.skills || [])[0]?.skill_id,
           (metadata._pandaEmotionSkills?.skills || [])[0]?.skill_id,
           (metadata._pandaVerticalSkills?.skills || [])[0]?.skill_id,
         ].filter(Boolean);
@@ -3530,6 +3403,50 @@ ${line('动作', actions, '（动作以镜头卡 action 字段为准）')}
       }
     };
   }
+  async _reportDirection(production, result, approved) {
+    const { report } = routeAndEnhance(production.prompts);
+    const records = report.details;
+    const expected = production.stages?.skillPrematch;
+    if (Array.isArray(expected)) result.stages.skillPrematch = expected;
+    const byId = new Map(records.map(row => [row.shotId, row]));
+    const hasBinding = production.stages?.phase3Fusion?.status === 'passed' || Array.isArray(expected);
+    const invalid = records.some(row => row.status === 'failed')
+      || (hasBinding && (!records.length || byId.size !== records.length || records.some(row => row.status === 'unverified')))
+      || (Array.isArray(expected) && (expected.length !== records.length
+        || new Set(expected.map(plan => plan.shotId)).size !== records.length
+        || expected.some(plan => {
+          const actual = byId.get(plan.shotId);
+          return !actual || actual.directiveHash !== plan.directiveHash || actual.contextHash !== plan.contextHash;
+        })));
+    result.stages.productionEngine.prompts = production.prompts;
+    result.stages.directorSkills = { ...report, visualReview: 'unverified',
+      status: invalid ? 'failed' : records.some(row => row.status === 'unverified') ? 'unverified'
+        : report.enhancedShots ? 'passed' : 'not_applicable' };
+    const stage = result.stages.directorSkills;
+    try {
+      const dir = this.options.skillUsageDir || path.join(this.options.pipelineLogger?.outputDir || './output', 'logs', 'skill-usage');
+      recordSkillUsage(dir, this.options.skillUsageRunId || this._runId, records, approved && !invalid);
+      stage.telemetry = 'written';
+    } catch (err) {
+      stage.telemetry = 'failed';
+      stage.telemetryError = err.message;
+      console.warn('[DirectorSkills] 逐镜记录写入失败', err.message);
+    }
+    if (invalid) throw new Error('DIRECTOR_HANDOFF_INVALID: 本次摄影计划与实际送审文本不一致');
+    console.log('[DirectorSkills] 送审提示词保留摄影动作 ' + report.enhancedShots + '/' + report.totalShots + ' 镜，画面待验');
+    if (this.directorOptimizationAgent.enabled) {
+      // This is a read-only score. No optimizer or new model call may modify
+      // the reviewed prompt package.
+      const { shots, ...assessment } = await this.directorOptimizationAgent.optimize(production.prompts);
+      result.stages.directorOptimization = { ...assessment, threshold: this.directorOptimizationAgent.threshold };
+      console.log('[DirectorOptimizationAgent] 文本完整度 ' + assessment.score.toFixed(2) + '/5，' + assessment.status + '，画面待验');
+      this.eventBus.emit('directorOptimization.completed', {
+        layerId: 'layer-2-director', score: assessment.score, status: assessment.status,
+        scope: assessment.scope, improved: assessment.improved, timing: Date.now(),
+      });
+    }
+  }
+
   async _confirmPrompts(prompts) {
     // 生成提示词报告供审阅
     const promptReport = this._generatePromptsReport(prompts);
@@ -3641,33 +3558,19 @@ ${line('动作', actions, '（动作以镜头卡 action 字段为准）')}
    * 生成提示词报告(供审阅)
    */
   /**
-   * 【v2.1.4-fix13-队长优化】格式化提示词:序号+换行+情绪增强
+   * 【v2.1.4-fix13-队长优化】格式化提示词:序号+换行
    */
   _formatPromptWithSequenceNumbers(promptText, isOpening = false, shotData = null) {
     if (!promptText || typeof promptText !== 'string') return '(空)';
 
-    // 情绪关键词扩展映射
-    const emotionMap = {
-      'neutral': '情绪克制内敛,面无多余表情,眼神沉稳专注,面部肌肉放松自然,传递专业冷静的气场',
-      'calm': '神态安详从容,呼吸平稳,眉头舒展,嘴角自然闭合,整体氛围宁静平和,无焦虑紧张感',
-      'positive': '面部微微放松,眼神温和带光,嘴角自然上扬约5度,传递乐观自信与亲和感',
-      'high energy': '精神状态饱满,眼神明亮有神,身体姿态挺拔舒展,动作利落有力,充满积极活力',
-      'serene': '神态宁静悠远,目光柔和涣散,面部线条放松,仿佛沉浸在平和的思绪中',
-      'professional': '表情严肃专注,目光坚定直视,肩背挺直,手势精准克制,展现职业权威感',
-      'hopeful': '眼神向上微抬,瞳孔有光,嘴角轻微上扬,面部肌肉放松,传递对未来的期许',
-      'concerned': '眉头微蹙,眼神专注关切,嘴角微微下沉,面部肌肉轻微紧绷,传递担忧与责任感',
-      'tense': '眉头紧锁,眼神锐利聚焦,下颌微收,面部肌肉紧绷,身体姿态僵硬,传递紧张压迫感',
-      'warm': '面部柔和放松,眼神温和亲切,嘴角自然上扬,传递温暖关怀与信任感'
-    };
-
+    // Only format the actual text. Review must never add a facial
+    // expression or performance cue absent from the reviewed prompt.
     // 解析字段
     const fields = [];
     const regex = /【([^】]+)】([^【]*)/g;
     let match;
-    const safeRegex = require('./utils/safe-regex');
-    const safeText = promptText.length > 10000 ? promptText.substring(0, 10000) : promptText;
-    while ((match = regex.exec(safeText)) !== null) {
-      fields.push({ name: match[1], content: match[2].trim() });
+    while ((match = regex.exec(promptText)) !== null) {
+      fields.push({ name: match[1], content: match[2].replace(/\s+(?:\d{1,2}\.|\|)\s*$/, '').trim() });
     }
 
     // 如果没有解析到字段,返回原文
@@ -3680,32 +3583,7 @@ ${line('动作', actions, '（动作以镜头卡 action 字段为准）')}
     for (const field of fields) {
       const seqStr = String(seq).padStart(2, '0');
 
-      // 情绪字段增强
-      if (field.name === '情绪') {
-        let enhanced = field.content;
-        // 如果已经有面部/眼神详细描述,不再增强
-        if (!enhanced.includes('面部') && !enhanced.includes('眼神') && !enhanced.includes('神态')) {
-          const keywords = enhanced.split(/[,,]/).map(k => k.trim().toLowerCase()).filter(k => k);
-          const details = [];
-          for (const kw of keywords) {
-            for (const [key, detail] of Object.entries(emotionMap)) {
-              if (kw.includes(key.toLowerCase()) && !details.includes(detail)) {
-                details.push(detail);
-              }
-            }
-          }
-          if (details.length > 0) {
-            enhanced = details.join(',');
-          } else if (enhanced.length < 30) {
-            // 无匹配关键词且太短,补充默认描述
-            enhanced = `情绪基调为${enhanced},面部微表情自然真实,眼神聚焦有神采,符合场景氛围与角色身份`;
-          }
-        }
-        lines.push(`${seqStr}.【${field.name}】${enhanced}`);
-      } else {
-        lines.push(`${seqStr}.【${field.name}】${field.content}`);
-      }
-
+      lines.push(`${seqStr}.【${field.name}】${field.content}`);
       seq++;
     }
 
@@ -3750,7 +3628,7 @@ ${line('动作', actions, '（动作以镜头卡 action 字段为准）')}
     lines.push('## 镜头总览');
     lines.push('');
     // v2.0.4-fix: 增加时间轴字符串和字符数统计列
-    lines.push('| 镜头 | 时长 | 字符数 | 字段数 | 技能命中 | 有定妆照 | 有时间轴 | 有约束 |');
+    lines.push('| 镜头 | 时长 | 字符数 | 字段数 | 送审文本保留的摄影动作 | 有定妆照 | 有时间轴 | 有约束 |');
     lines.push('|------|------|--------|--------|----------|----------|----------|--------|');
 
     for (const p of prompts) {
@@ -3771,11 +3649,10 @@ ${line('动作', actions, '（动作以镜头卡 action 字段为准）')}
       // 【v2.2.0】片头30字段(25标准+5片头专属), 内容镜头25字段
       const expectedFields = isOpening ? 30 : 25;
       const fieldStatus = fieldCount >= expectedFields ? '✅' : (fieldCount >= expectedFields - 3 ? '⚠️' : '❌');
-      // 【fix-3C】技能命中列：从 shot._skillMatched 或 shot._appliedSkills 读取
-      const skillInfo = (p._skillMatched || p._appliedSkills || [])
-        .map(m => (m.file || '').replace('.md',''))
-        .filter(Boolean)
-        .join('、') || '—';
+      const evidence = inspectSkillEvidence(p);
+      const skillInfo = evidence.status === 'passed'
+        ? evidence.skills.map(item => item.file.replace(/\.md$/, '') + ' / ' + item.title).join('、')
+        : evidence.status;
       lines.push(`| ${p.shotId} | ${p.duration || '?'}s | ${charCount} | ${fieldStatus} ${fieldCount}/${expectedFields} | ${skillInfo} | ${hasImages ? '✓' : '✗'} | ${hasTimeline ? '✓' : '✗'} | ${hasConstraints ? '✓' : '✗'} |`);
     }
 
@@ -3800,7 +3677,7 @@ ${line('动作', actions, '（动作以镜头卡 action 字段为准）')}
         }
         lines.push('');
       }
-      // 【v2.1.4-fix13】使用新格式:序号+换行+情绪增强
+      // 【v2.1.4-fix13】使用新格式:序号+换行
       lines.push('```markdown');
       lines.push(this._formatPromptWithSequenceNumbers(p.prompt, isOpening, p));
       lines.push('```');
@@ -3813,7 +3690,7 @@ ${line('动作', actions, '（动作以镜头卡 action 字段为准）')}
     lines.push('');
     lines.push(`1. 【内容镜头】字段数达到审核标准(≥${AUDIT_STANDARDS.CONTENT_MIN},以镜头总览实测数为准)`);
     lines.push(`2. 【片头镜头】字段数达到审核标准(≥${AUDIT_STANDARDS.OPENING_MIN},含片头专属字段,以镜头总览实测数为准)`);
-    lines.push('3. 确认【情绪】字段有具体面部/眼神描述,不是简单关键词');
+    lines.push('3. 情绪须由当前镜头可见的变化传达。仅在可见人脸时检查表演。');
     lines.push('4. 确认角色定妆照引用正确');
     lines.push('5. 确认负面约束(暗黑风/金属光泽)已包含');
     lines.push('6. 确认角色一致性约束已包含');

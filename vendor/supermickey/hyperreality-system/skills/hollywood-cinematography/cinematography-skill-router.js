@@ -189,104 +189,29 @@ function buildSkillIndex() {
 }
 
 // ============================================================
-// 技能内容解析
-// ============================================================
+// Read only compiled techniques during production. The source Markdown and
+// its digest are checked when the WorkLoom bridge installs the registry.
+const { affirmativeSkillText, normalizeCinematicSkillShot, matchesInOrder, cameraIntent } = require('./shot-intent');
+const { adaptTechnique } = require('./cinematic-actions');
+const { createHash } = require('node:crypto');
 
-function extractSection(content, startMarker, endMarker) {
-  const lines = content.split('\n');
-  let inSection = false;
-  let sectionLines = [];
-  
-  for (const line of lines) {
-    if (!inSection && line.includes(startMarker)) { inSection = true; continue; }
-    if (inSection) {
-      // 【修复】endMarker 命中即结束提取（原实现为 continue 跳过该行继续收集，
-      // 语义错误：endMarker 名不副实，且提取范围强依赖下游恰好出现另一个标题）。
-      // 新语义：endMarker 或任意 Markdown 标题行出现即终止本段。
-      if (endMarker && line.includes(endMarker)) break;
-      if (line.match(/^#{1,3} /)) break;
-      sectionLines.push(line);
-    }
-  }
-  
-  return sectionLines.join('\n').trim();
-}
-
-function extractSkillEnhancement(skillPath) {
-  try {
-    let content = fs.readFileSync(skillPath, 'utf-8');
-    // 【修复】剥离 YAML frontmatter：dimensions 行含"镜头类型="字样，
-    // 会劫持 shotBlock 的起始标记（extractSection 从 frontmatter 即开始收集），
-    // 导致所有导演摄影技能的 shotBlock 只剩 minimum_granularity 残片。
-    const fmMatch = content.match(/^---\n[\s\S]*?\n---\n/);
-    if (fmMatch) content = content.slice(fmMatch[0].length);
-    
-    const enhancement = {
-      promptBlock: extractSection(content, 'AI提示词构建', '第五部分'),
-      forbiddenBlock: extractSection(content, '禁止词清单', '禁止词'),
-      shotBlock: extractSection(content, '镜头类型', '镜头设计'),
-      emotionBlock: extractSection(content, '情绪设计', '第四部分'),
-      raw: content
-    };
-    // 【修复】技能库149个文件原为20行骨架（frontmatter+技能概述+第一部分标题），
-    // 四个增强块恒为空，技能注入"有形无实"。正文块全空时回退提取【技能概述】段的
-    // "定位/核心功能"作为情绪与镜头手法增强源，并告警提示技能正文待补全。
-    const allEmpty = !enhancement.promptBlock && !enhancement.forbiddenBlock
-                  && !enhancement.shotBlock && !enhancement.emotionBlock;
-    if (allEmpty) {
-      const overview = extractSection(content, '## 技能概述', '## 第一部分');
-      const positioning = (overview.match(/\*\*定位\*\*[:：]\s*(.+)/) || [])[1] || '';
-      const coreFn = (overview.match(/\*\*核心功能\*\*[:：]\s*(.+)/) || [])[1] || '';
-      if (positioning.trim()) enhancement.emotionBlock = positioning.trim();
-      if (coreFn.trim()) enhancement.shotBlock = coreFn.trim();
-      if (enhancement.emotionBlock || enhancement.shotBlock) {
-        console.warn(`[SkillRouter] ⚠️ 技能 ${path.basename(skillPath)} 为骨架文件，已回退注入概述段内容，建议补全技能正文`);
-      }
-    }
-    return enhancement;
-  } catch (e) {
-    return null;
-  }
-}
-
-
-// ============================================================
-// 【v2.3.2】情绪扫描表（库实况自维护）
-// 合并 SKILL_EMOTION_MAP / TAXONOMY.emotion_alias / 技能库实况原生情绪词：
-// 新技能携带新情绪标签入库即自动可检测，无需人工登记词表。
-// ============================================================
-let _emotionScanEntries = null;
-let _emotionScanBuildTime = 0;
-function buildEmotionScanEntries() {
-  if (_emotionScanEntries && Date.now() - _emotionScanBuildTime < 60_000) return _emotionScanEntries;
-  const entries = [];
-  const seen = new Set();
-  const push = (zh, en) => {
-    if (!zh || seen.has(zh) || /手持|斯坦尼康|航拍|定场/.test(zh)) return;
-    seen.add(zh); entries.push([zh, en || zh]);
-  };
-  for (const [zh, en] of Object.entries(SKILL_EMOTION_MAP)) push(zh, en);
-  try {
-    const TAX = require('./taxonomy.json');
-    for (const [k, en] of Object.entries(TAX.emotion_alias || {})) { if (/[\u4e00-\u9fa5]/.test(k)) push(k, en); }
-  } catch (e) {}
-  try {
-    const idx = buildSkillIndex();
-    for (const items of Object.values(idx)) for (const it of items) {
-      if (it.meta && it.meta.emotion_zh) push(it.meta.emotion_zh, it.meta.emotion);
-    }
-  } catch (e) {}
-  entries.sort((a, b) => b[0].length - a[0].length);
-  _emotionScanEntries = entries;
-  _emotionScanBuildTime = Date.now();
-  return entries;
+function emotionsOf(raw, desc) {
+  const text = raw || desc;
+  if (/愤怒克制|(?:强忍|压住|克制|压抑|强压|忍住).{0,5}怒|怒.{0,5}(?:强忍|克制|隐忍|压抑)|咬紧牙关|suppressed anger/i.test(text)) return ['anger-suppressed'];
+  if (/怒火爆发|愤怒爆发|暴怒|怒吼|怒不可遏/.test(text)) return ['violent'];
+  if (/清润|疏朗|清澈|清寂|恬淡|淡雅/.test(text)) return ['oriental-restraint'];
+  if (/心碎|heartbreak/i.test(text)) return ['heartbreak', 'broken'];
+  if (/感动|感人|动容/.test(text)) return ['emotional', 'tender'];
+  if (/担心|紧绷|担忧|焦灼|worried/i.test(text)) return ['tense'];
+  const aliases = { ...SKILL_EMOTION_MAP, ...Object.fromEntries(TAXONOMY.emotions.map(e => [e, e])), ...TAXONOMY.emotion_alias };
+  return [...new Set(matchesInOrder(text, aliases).map(canonEmotion))];
 }
 
 // 【v2.3.2】导演中文名检测（V1/V2 共用）
 function detectDirectorZh(text) {
   if (!text) return '';
   for (const zh of Object.keys(SKILL_DIRECTOR_MAP)) {
-    if (text.includes(zh)) return zh;
+    if ((zh.length > 1 || /导演曼|曼式/.test(text)) && text.includes(zh)) return zh;
   }
   return '';
 }
@@ -308,463 +233,109 @@ function canonEmotion(en) {
 // ============================================================
 
 function extractShotMetadata(shot) {
-  const meta = {
-    type: 'drama',
-    director: '',
-    emotion: '',
-    shotType: '',
-    lighting: '',
-    hasAerial: false,
-    hasRain: false,
-    hasNight: false,
-    isEpic: false,
-    isLonely: false,
-    isDance: false
+  const meta = normalizeShotMeta(shot);
+  return {
+    ...meta, shotType: meta.cameraMode, hasAerial: meta.camera.support === 'aerial',
+    director: SKILL_DIRECTOR_MAP[meta.director] || meta.director,
   };
-  
-  const desc = (shot.description || shot.scene || shot.sceneDesc || shot.prompt || '').toLowerCase(); // 【fix-1A1】scene 入扫描
-  // 【v2.1.4-fix9-P8】安全获取camera字符串：强制转换为字符串
-  const cameraStr = String(shot.cameraString || '');
-  const cameraMovementStr = String(shot.cameraMovement || '');
-  const cameraObjStr = (typeof shot.camera === 'string' ? shot.camera : '');
-  const camera = (cameraStr || cameraMovementStr || cameraObjStr).toLowerCase();
-  const MOOD_SYNONYM_MAP = { 'sadness':'grief','sad':'grief','grief':'grief','heartbroken':'heartbreak','amazed':'joy','amazing':'joy','awe':'epic','serene':'oriental-restraint','calm':'oriental-restraint','quiet':'oriental-restraint','tender':'tender','tense':'tense','warm':'tender','nostalgic':'farewell','melancholy':'grief','lonely':'lonely','fear':'fear','scared':'fear','panic':'panic','suffocated':'suffocating','broken':'broken','hollow':'hollow','empty':'hollow','contempt':'contempt','disgusted':'disgust','sarcastic':'sarcasm','intoxicated':'intoxicated','trance':'trance','shocked':'shocked','furious':'violent','enlightened':'flash-enlightenment','outgoing':'outgoing','talkative':'talking-burst','shivering':'fear-shake' }; // 【fix-1A2】【v2.3.2 扩充】
-  const rawMood = String(shot.mood || shot.emotion || (shot.emotional_target && shot.emotional_target.emotion) || '').toLowerCase().trim();
-  const mood = (MOOD_SYNONYM_MAP[rawMood] || rawMood);
-  // 【v2.1.4-patch2】兼容lighting对象/字符串两种格式
-  const lighting = (shot.lightingString || (typeof shot.lighting === 'string' ? shot.lighting : '') || '').toLowerCase();
-  
-  // 检测影片类型
-  if (/科幻|alien|space|planet|starship|robot/i.test(desc)) meta.type = 'sci-fi';
-  else if (/战争|battle|army|soldier|war/i.test(desc)) meta.type = 'war';
-  else if (/恐怖|horror|fear|monster/i.test(desc)) meta.type = 'horror';
-  else if (/喜剧|comedy|funny|laugh/i.test(desc)) meta.type = 'comedy';
-  else if (/悬疑|suspense|mystery/i.test(desc)) meta.type = 'suspense';
-  else if (/惊悚|thriller/i.test(desc)) meta.type = 'thriller';
-  // 【v2.3.2】补全片种枚举：此前 action/loneliness/micro-expression 永远无法产出，
-  // 导致 10 个动作技能、3 个孤独技能团灭，36 个微表情技能只剩跨类型独木桥
-  else if (/动作片|动作戏|动作场面|^动作|，动作，|追逐|追车|打斗|搏斗|爆炸|枪战|飞车|action|chase|gunfight|explosion/i.test(desc)) meta.type = 'action';
-  else if (/微表情|面部特写|表情特写|大特写/.test(desc)) meta.type = 'micro-expression';
-  else if (/独处|独居|孤身|独自一人|solitude/i.test(desc)) meta.type = 'loneliness';
-  // 【v2.4.0】补全纪录/奇幻片种枚举：taxonomy 早有别名但 V1 检测链缺失，
-  // 新赛道技能（纪录/奇幻）在 V1 链路团灭，与 v2.3.2 动作片修复同因
-  else if (/纪录|纪实|田野|牧民|部落|迁徙|documentary/i.test(desc)) meta.type = 'documentary';
-  else if (/奇幻|神话|神兽|异兽|fantasy/i.test(desc)) meta.type = 'fantasy';
-  
-  // 检测镜头类型
-  if (/航拍|aerial|helicopter|drone/i.test(camera + desc)) meta.shotType = 'aerial';
-  else if (/斯坦尼康|steadicam/i.test(camera)) meta.shotType = 'steadicam';
-  else if (/手持|handheld/i.test(camera)) meta.shotType = 'handheld';
-  else if (/定场|establishing/i.test(camera + desc)) meta.shotType = 'establishing';
-  if (/IMAX|imax/i.test(camera + desc + lighting)) meta.tech = 'IMAX';
-  
-  // 【v2.3.2】技能情绪标签直通扫描：mood 字段优先、场景描述其次。
-  // 修复前识别链仅输出 12 种情绪，技能库 52 个情绪标签中约 40 个永远无法命中
-  if (!meta.emotion) {
-    const moodText = String(shot.mood || shot.emotion || (shot.emotional_target && shot.emotional_target.emotion) || '');
-    for (const [zh, en] of buildEmotionScanEntries()) {
-      if (zh && moodText.includes(zh)) { meta.emotion = en; break; }
-    }
-    if (!meta.emotion) {
-      for (const [zh, en] of buildEmotionScanEntries()) {
-        if (zh && desc.includes(zh)) { meta.emotion = en; break; }
-      }
-    }
-  }
-
-  // 检测情绪（归一后的 mood 优先）【fix-1A3】
-  if (!meta.emotion) {
-  if (mood && MOOD_SYNONYM_MAP[rawMood]) { meta.emotion = mood; }
-  else if (/哀伤|悲恸|悲伤|心碎|grief/i.test(mood + desc)) meta.emotion = 'grief';
-  else if (/克制|静谧|安静|restraint/i.test(mood + desc)) meta.emotion = 'oriental-restraint';
-  else if (/史诗|epic|grand/i.test(mood + desc)) { meta.emotion = 'epic'; meta.isEpic = true; }
-  else if (/舞蹈|dance|dancing/i.test(desc + camera)) { meta.emotion = 'dance'; meta.isDance = true; }
-  else if (/无人回应|no.response/i.test(mood + desc)) meta.emotion = 'lonely';
-  else if (/灵魂独行|soul.alone/i.test(mood + desc)) { meta.emotion = 'lonely'; meta.isLonely = true; }
-  else if (/孤独|lonely|solitude|alone/i.test(mood + desc)) { meta.emotion = 'lonely'; meta.isLonely = true; }
-  else if (/紧张追逐|tense.chase/i.test(mood + desc)) meta.emotion = 'tense';
-  else if (/紧张|tense|nervous/i.test(mood + desc)) meta.emotion = 'tense';
-  else if (/浪漫|romantic|love/i.test(mood + desc)) meta.emotion = 'romantic';
-  else if (/告别|farewell|depart/i.test(mood + desc)) meta.emotion = 'farewell';
-  else if (/救赎|redemption/i.test(mood + desc)) meta.emotion = 'redemption';
-  else if (/温情|tender|warm/i.test(mood + desc)) meta.emotion = 'tender';
-  else if (/神秘|mysterious|mystery/i.test(mood + desc)) meta.emotion = 'mysterious';
-  else if (/情感|emotional|feelings/i.test(mood + desc)) meta.emotion = 'emotional';
-  }
-  
-  // 检测导演风格
-  if (/维伦纽瓦|villeneuve|dune|arrival/i.test(desc)) meta.director = 'villeneuve';
-  else if (/诺兰|nolan|inception|batman/i.test(desc)) meta.director = 'nolan';
-  else if (/卡梅隆|cameron|avatar|terminator/i.test(desc)) meta.director = 'cameron';
-  else if (/库布里克|kubrick|2001|shining/i.test(desc)) meta.director = 'kubrick';
-  else if (/斯科塞斯|scorsese|departed/i.test(desc)) meta.director = 'scorsese';
-  else if (/斯皮尔伯格|spielberg|jaws|et/i.test(desc)) meta.director = 'spielberg';
-  else if (/昆汀|tarantino|pulp/i.test(desc)) meta.director = 'tarantino';
-  else if (/韦斯安德森|anderson|budapest/i.test(desc)) meta.director = 'anderson';
-  else if (/芬奇|fincher|social|dragon/i.test(desc)) meta.director = 'fincher';
-  else if (/希区柯克|hitchcock|psycho/i.test(desc)) meta.director = 'hitchcock';
-  else if (/达米恩|chazelle|lalaland/i.test(desc)) meta.director = 'chazelle';
-  else if (/卢卡斯|lucas|starwars|graffiti/i.test(desc)) meta.director = 'lucas';
-  else if (/索金|sorkin|westwing|social/i.test(desc)) meta.director = 'sorkin';
-  else if (/博伊尔|boyle|trainspot|slumdog/i.test(desc)) meta.director = 'boyle';
-  else if (/大卫林奇|lynch|mulholland/i.test(desc)) meta.director = 'lynch';
-  else if (/卡萨维茨|cassavetes|faces|shadows/i.test(desc)) meta.director = 'cassavetes';
-  else if (/德尼罗|deniro|raging|taxi/i.test(desc)) meta.director = 'deniro';
-  else if (/曼|mann|heat|collateral/i.test(desc)) meta.director = 'mann';
-  else if (/斯派克琼斯|spike-jonze|her|adaptation/i.test(desc)) meta.director = 'spike-jonze';
-  else if (/黑泽明|kurosawa|seven|samurai|ran/i.test(desc)) meta.director = 'kurosawa';
-  else if (/奥卡萨姆|aucon/i.test(desc)) meta.director = 'aucon';
-  
-  // 检测特殊元素
-  if (/雨|rain|雨夜/i.test(desc + mood)) meta.hasRain = true;
-  if (/夜|night|黑暗/i.test(desc + mood)) meta.hasNight = true;
-  if (/航拍|aerial|helicopter/i.test(camera + desc)) meta.hasAerial = true;
-  
-  meta.rawCamera = cameraStr || cameraMovementStr || cameraObjStr; // 【fix-1A3】运镜原文透传评分器
-  // 【v2.3.2】情绪末端归一到 canonical 33 集（精细值保留在 emotionFine）
-  meta.emotionFine = meta.emotion;
-  meta.emotion = canonEmotion(meta.emotion);
-
-  return meta;
 }
 
-// ============================================================
-// 技能匹配引擎
-// ============================================================
-
+// Compatibility callers use the same shortlist. Do not reconstruct commands
+// from old keyword fragments or infer facial performance from an empty cast.
 function matchSkills(shotMeta, limit = 3) {
-  const index = buildSkillIndex();
-  if (Object.keys(index).length === 0) return [];
-  
-  const candidates = new Map();
-  
-  // 优先级1：类型+导演+情绪（最精确）
-  if (shotMeta.type && shotMeta.director && shotMeta.emotion) {
-    const key1 = `${shotMeta.type}_${shotMeta.director}`;
-    const key2 = `${shotMeta.type}_${shotMeta.director}_${shotMeta.emotion}`;
-    (index[key2] || index[key1] || []).forEach(item => {
-      candidates.set(item.file, (candidates.get(item.file) || 0) + 30);
-    });
-  }
-  
-  // 优先级2：类型+导演
-  if (shotMeta.type && shotMeta.director) {
-    const key = `${shotMeta.type}_${shotMeta.director}`;
-    (index[key] || []).forEach(item => {
-      candidates.set(item.file, (candidates.get(item.file) || 0) + 20);
-    });
-  }
-  
-  // 优先级3：类型+情绪
-  if (shotMeta.type && shotMeta.emotion) {
-    const key = `${shotMeta.type}_${shotMeta.emotion}`;
-    (index[key] || []).forEach(item => {
-      candidates.set(item.file, (candidates.get(item.file) || 0) + 15);
-    });
-  }
-  
-  // 优先级3.5：微表情演技技能跨类型匹配（36 个 acting 技能 type=micro-expression，
-  // 此前剧情片永远够不到；情绪命中时给独立通道）【fix-1A4】
-  if (shotMeta.emotion) {
-    const actingKey = 'micro-expression_' + shotMeta.emotion;
-    (index[actingKey] || []).forEach(item => {
-      candidates.set(item.file, (candidates.get(item.file) || 0) + 18);
-    });
-    // 兼容复合情绪键（如 微表情_tense-reserved）：包含即命中
-    Object.keys(index).forEach(k => {
-      if (k.startsWith('micro-expression_') && k.includes('_' + shotMeta.emotion)) {
-        index[k].forEach(item => {
-          candidates.set(item.file, (candidates.get(item.file) || 0) + 12);
-        });
-      }
-    });
-  }
-
-  // 优先级3.6：跨片种情绪通道（+15）——情绪优先于片种，
-  // 解决"孤独/动作既是情绪词又是片种"导致的类型错配死技能
-  if (shotMeta.emotion) {
-    (index[`*_${shotMeta.emotion}`] || []).forEach(item => {
-      candidates.set(item.file, (candidates.get(item.file) || 0) + 15);
-    });
-  }
-
-  // 优先级4：类型匹配
-  if (shotMeta.type) {
-    // 【fix-1A5】按文件去重后只加一次（+5→+1）：同一文件挂在 6 个索引键下，
-    // 不去重会被重复加分，同类型技能集体灌水霸榜
-    const blanketSeen = new Set();
-    Object.keys(index).forEach(k => {
-      if (k.startsWith(shotMeta.type + '_')) {
-        index[k].forEach(item => {
-          if (blanketSeen.has(item.file)) return;
-          blanketSeen.add(item.file);
-          candidates.set(item.file, (candidates.get(item.file) || 0) + 1);
-        });
-      }
-    });
-  }
-  
-  // 优先级5：航拍特殊处理
-  if (shotMeta.shotType === 'aerial' || shotMeta.hasAerial) {
-    if (shotMeta.type && shotMeta.director) {
-      const key5 = `${shotMeta.type}_${shotMeta.director}_${shotMeta.shotType}`;
-      const key5b = `${shotMeta.type}_${shotMeta.director}_航拍`;
-      (index[key5] || index[key5b] || []).forEach(item => {
-        candidates.set(item.file, (candidates.get(item.file) || 0) + 35);
-      });
-    }
-    const key3 = `${shotMeta.type}_航拍`;
-    (index[key3] || []).forEach(item => {
-      candidates.set(item.file, (candidates.get(item.file) || 0) + 20);
-    });
-  }
-  
-  // 优先级6：IMAX技术标签
-  if (shotMeta.tech === 'IMAX' || shotMeta.hasAerial) {
-    const keyImax = `${shotMeta.type}_${shotMeta.director}_IMAX`;
-    (index[keyImax] || []).forEach(item => {
-      candidates.set(item.file, (candidates.get(item.file) || 0) + 40);
-    });
-  }
-  
-  // 优先级7：雨夜特殊处理
-  if (shotMeta.hasRain && shotMeta.emotion) {
-    const rainKey = `${shotMeta.type || 'drama'}_${shotMeta.director || ''}`;
-    (index[rainKey] || []).forEach(item => {
-      if (item.meta.filename.includes('雨夜')) {
-        candidates.set(item.file, (candidates.get(item.file) || 0) + 20);
-      }
-    });
-  }
-  
-  // 【fix-1A6】运镜冲突惩罚：定镜/缓推镜头配手持技能是反指导
-  const FIXED_CAM = /static|固定机位|静置|push_in|缓推|dolly_in/i;
-  if (FIXED_CAM.test(String(shotMeta.rawCamera || ''))) {
-    for (const [file, score] of candidates.entries()) {
-      if (/手持|handheld/i.test(file)) candidates.set(file, score - 15); // 手持与定镜直接冲突
-      else if (/斯坦尼康|steadicam/i.test(file)) candidates.set(file, score - 6); // 斯坦尼康半兼容缓推，轻扣
-    }
-  }
-
-  // 排序并返回top N
-  const sorted = [...candidates.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit);
-  
-  return sorted.map(([file, score]) => {
-    const skillPath = path.join(SKILL_LIB_ROOT, file);
-    const meta = parseSkillFilename(file);
-    const enhancement = extractSkillEnhancement(skillPath);
-    return { skillPath, meta, score, enhancement };
-  }).filter(r => r.enhancement);
-}
-
-// ============================================================
-// 增强注入器
-// ============================================================
-
-function extractKeyTerms(blocks, maxTerms = 10) {
-  if (!blocks || blocks.length === 0) return '';
-  const allText = blocks.join(' ');
-  
-  const techTerms = allText.match(
-    /\b(IMAX|aerial|steadicam|handheld|establishing|volumetric|god.?ray|deep.?focus|anamorphic|tungsten|during|dusk|golden.?hour|neon|noir|cinematic|epic|meditative|low.?key|high.?contrast|shallow.?depth|wide.?angle|telephoto|50mm|85mm|35mm|helicopter|drone|circular.?orbit|push.?in|pull.?out|track|pan|tilt|crane|fluid|smooth|handheld|shaky|steady)\b/gi
-  ) || [];
-  
-  // 【修复】原写法为字符类（[...]+），会切出"斯/张/定/拍"等单字噪声；
-  // 改为词级交替匹配，只产出完整术语。注意原字符类内的"|"是字面管道符，
-  // 属于连带bug。
-  const zhTerms = allText.match(
-    /史诗|航拍|斯坦尼康|手持|定场|晨光|暮色|黄金时刻|霓虹|黑色电影|氛围|紧张|孤独|浪漫|沉默|宿命|环绕|推近|拉远|横移|凝视|剪影|逆光|深焦|浅景深|长镜头|悲伤|哀伤|温情|告别|救赎|雨夜|悬疑|神秘/g
-  ) || [];
-  
-  const seen = new Set();
-  const terms = [];
-  for (const t of [...techTerms, ...zhTerms]) {
-    const lower = t.toLowerCase();
-    if (!seen.has(lower) && terms.length < maxTerms) {
-      seen.add(lower);
-      terms.push(t);
-    }
-  }
-  
-  return terms.join('; ');
-}
-
-function injectSkillEnhancement(shot, matchedSkills) {
-  if (!matchedSkills || matchedSkills.length === 0) return shot;
-  
-  const enhanced = JSON.parse(JSON.stringify(shot));
-  
-  const forbiddenBlocks = matchedSkills
-    .map(s => s.enhancement?.forbiddenBlock).filter(Boolean);
-  
-  // 【修复】禁止词精准提取：只取清单行（- 开头）的冒号/破折号前短语，
-  // 避免把说明性文字与技法词（斯坦尼康/手持等）误并入负面约束。
-  const extractForbiddenTerms = (blocks, maxTerms = 8) => {
-    const TECH_WORDS = /斯坦尼康|手持|定场|航拍|运镜|镜头|推近|拉远|横移|环绕/;
-    const seen = new Set();
-    const terms = [];
-    for (const b of blocks) {
-      for (const line of b.split('\n')) {
-        const m = line.match(/^\s*[-•]\s*([^：:——,，]+)/);
-        if (!m) continue;
-        const t = m[1].trim();
-        // 排除纯符号行（如 --- 分隔线被误匹配为清单项）
-        if (!t || t.length < 2 || !/[\u4e00-\u9fa5a-zA-Z]/.test(t) || TECH_WORDS.test(t) || seen.has(t)) continue;
-        seen.add(t);
-        terms.push(t);
-        if (terms.length >= maxTerms) return terms.join('; ');
-      }
-    }
-    return terms.join('; ');
-  };
-  const cameraBlocks = matchedSkills
-    .map(s => s.enhancement?.shotBlock).filter(Boolean);
-  const moodBlocks = matchedSkills
-    .map(s => s.enhancement?.emotionBlock).filter(Boolean);
-  
-  const cameraTerms = extractKeyTerms(cameraBlocks, 8);
-  const moodTerms = extractKeyTerms(moodBlocks, 6);
-  const forbidTerms = extractForbiddenTerms(forbiddenBlocks, 8);
-  
-  enhanced._appliedSkills = matchedSkills.map((s, i) => ({
-    file: path.basename(s.skillPath),
-    score: s.score,
-    role: i === 0 ? 'primary' : 'support', // 【v2.3.2】Top2 混合注入的主/辅标注
-    type: s.meta.type_zh,
-    director: s.meta.director_zh,
-    emotion: s.meta.emotion_zh
+  return matchSkillsV2(shotMeta, { limit }).map(m => ({
+    ...m, skillPath: path.join(SKILL_LIB_ROOT, m.skill.file), meta: parseSkillFilename(m.skill.file),
+    enhancement: { shotBlock: m.adaptation.instruction },
   }));
-  enhanced._skillForbidden = forbidTerms || ''; // 【fix-1B】供【负面约束】合并
-  
-  const skillTag = `[CINEMATIC_SKILL] ${matchedSkills.map(s => s.meta.type_zh + '_' + s.meta.director_zh + '_' + s.meta.emotion_zh).join(' | ')}`;
-  const cameraLine = cameraTerms ? `Camera增强: ${cameraTerms}` : '';
-  const moodLine = moodTerms ? `Mood增强: ${moodTerms}` : '';
-  const forbidLine = forbidTerms ? `禁止词: ${forbidTerms}` : '';
-  
-  const skillBlock = [skillTag, cameraLine, moodLine, forbidLine]
-    .filter(Boolean)
-    .join(' | ');
-  
-  // 追加到 _generatedPrompt 或 prompt 末尾
-  const targetPrompt = enhanced._generatedPrompt || enhanced.prompt || '';
-  if (targetPrompt && skillBlock) {
-    const promptField = enhanced._generatedPrompt ? '_generatedPrompt' : 'prompt';
-    enhanced[promptField] = targetPrompt.trimEnd() + '\n' + skillBlock;
-  }
-  
-  return enhanced;
 }
 
-// ============================================================
-// 主入口：批量处理shots
-// ============================================================
+function injectSkillEnhancement(shot, matched) {
+  if (shot._workloomSkillPlan || Array.isArray(shot._skillMatched) || !matched?.length) return shot;
+  const meta = normalizeShotMeta(shot);
+  const eligible = matched.filter(m => m.skill && m.adaptation && adaptTechnique(m.skill, meta)?.instruction === m.adaptation.instruction)
+    .slice(0, 2);
+  if (!eligible.length) return shot;
+  const fields = { ...(shot.fields || {}) };
+  const original = String(fields.director_instruction || shot.director_instruction || '');
+  const additions = [...new Set(eligible.map(m => m.adaptation.instruction))].filter(line => !original.includes(line));
+  fields.director_instruction = [original, ...additions].filter(Boolean).join(' ');
+  return { ...shot, fields, director_instruction: fields.director_instruction,
+    _appliedSkills: eligible.map(m => ({ file: m.skill.file, skill_id: m.skill.skill_id, score: m.score })) };
+}
 
-function routeAndEnhance(shots, options = {}) {
-  const { minScore = 5, maxSkillsPerShot = 2, dryRun = false, diversityPenalty = 10 } = options;
-  
-  const report = {
-    totalShots: shots.length,
-    enhancedShots: 0,
-    skippedShots: 0,
-    skillsUsed: new Set(),
-    details: []
-  };
-  
-  // 【v2.3.2】同片多样性惩罚：本片已用过的技能按使用次数降权，
-  // 避免单一技能在一部片子里重复霸榜（如斯皮尔伯格史诗斯坦尼康一片吃3镜）
-  const useCount = {};
+function digestOf(value) {
+  return createHash('sha256').update(JSON.stringify(value, (_key, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item
+  )).digest('hex');
+}
 
-  const enhancedShots = shots.map((shot, idx) => {
-    const meta = extractShotMetadata(shot);
-    let matched = matchSkills(meta, maxSkillsPerShot + 4);
-    if (diversityPenalty > 0) {
-      matched = matched.map(s => {
-        const f = path.basename(s.skillPath);
-        const prior = useCount[f] || 0;
-        return prior > 0 ? { ...s, score: s.score - diversityPenalty * prior, diversityPenalized: prior } : s;
-      }).sort((a, b) => b.score - a.score);
-    }
-    matched = matched
-      .filter(s => s.score >= minScore)
-      .slice(0, maxSkillsPerShot);
-
-    // 【fix-1A6】冲突惩罚把唯一匹配也扣死时，回退取原始最高分并标记 fallback
-    if (matched.length === 0 && meta.rawCamera) {
-      const relaxed = matchSkills({ ...meta, rawCamera: '' }, 1)
-        .filter(s => s.score >= minScore);
-      if (relaxed.length > 0) {
-        relaxed[0].fallback = true;
-        matched = relaxed;
-      }
-    }
-
-    if (matched.length === 0) {
-      report.skippedShots++;
-      report.details.push({ shotIdx: idx, status: 'no_match', meta });
-      return shot;
-    }
-    
-    matched.forEach(s => { const f = path.basename(s.skillPath); useCount[f] = (useCount[f] || 0) + 1; report.skillsUsed.add(f); });
-    
-    if (dryRun) {
-      report.details.push({
-        shotIdx: idx,
-        status: 'matched',
-        score: matched[0].score,
-        skills: matched.map(s => ({ file: path.basename(s.skillPath), score: s.score }))
-      });
-      return shot;
-    }
-    
-    const newShot = injectSkillEnhancement(shot, matched);
-    report.enhancedShots++;
-    report.details.push({
-      shotIdx: idx,
-      status: 'enhanced',
-      score: matched[0].score,
-      skills: matched.map(s => ({ file: path.basename(s.skillPath), score: s.score }))
-    });
-    return newShot;
+function inspectSkillEvidence(shot) {
+  const plan = shot._workloomSkillPlan;
+  const shotId = String(shot.shotId ?? shot.shot_id ?? '');
+  const selected = Array.isArray(plan?.matched) ? plan.matched : [];
+  const directives = Array.isArray(shot._cinematicDirectives) ? shot._cinematicDirectives : [];
+  const fields = shot.fields || {};
+  const prompt = typeof shot.prompt === 'string' ? shot.prompt : '';
+  const director = prompt.match(/【(?:导演意图|导演指令|导演指导|director_instruction)】([^【]*)/i)?.[1] || '';
+  const validPlan = plan && shotId && plan.shotId === shotId && Array.isArray(plan.matched)
+    && Array.isArray(shot._cinematicDirectives) && directives.length <= 2
+    && plan.directiveHash === digestOf(directives)
+    && plan.contextHash === digestOf(plan.contextText ?? '')
+    && (!shot._workloomFusion?.directiveHash || plan.directiveHash === shot._workloomFusion.directiveHash)
+    && (selected.length ? plan.status === 'passed' : plan.status === 'not_applicable');
+  const skills = selected.map((item, i) => {
+    const m = item || {};
+    const d = directives[i];
+    const instruction = d?.instruction;
+    const retained = Boolean(validPlan && d?.field === 'director_instruction'
+      && typeof instruction === 'string' && instruction.trim() && d.file && d.file === m.file
+      && d.skill_id && d.skill_id === m.skill_id && d.domain === m.domain
+      && m.reasons?.includes('technique:' + d.kind) && /^[a-f0-9]{64}$/.test(d.techniqueHash) && d.techniqueHash === m.techniqueHash
+      && (d.domain === 'cinematography' || d.domain === 'acting' && plan?.subject?.faceVisible)
+      && typeof fields.director_instruction === 'string' && fields.director_instruction.includes(instruction)
+      && director.includes(instruction));
+    return { file: m.file, skill_id: m.skill_id, domain: m.domain, score: m.score, reasons: m.reasons,
+      title: d?.techniqueTitle, line: d?.line, kind: d?.kind, field: d?.field, techniqueHash: d?.techniqueHash,
+      instructionHash: typeof instruction === 'string' ? createHash('sha256').update(instruction).digest('hex') : null, retained };
   });
-  
-  report.skillsUsed = [...report.skillsUsed];
-  return { enhancedShots, report };
+  const status = !validPlan ? 'unverified'
+    : skills.length !== directives.length || skills.some(s => !s.retained) ? 'failed'
+      : skills.length ? 'passed' : 'not_applicable';
+  return { shotId, status, reason: status === 'failed' ? 'director-instruction-missing'
+      : status === 'unverified' ? 'no-verified-plan' : plan.reason,
+    router: plan?.router, selectorCalled: plan?.selectorCalled ?? false, candidateCount: plan?.candidateCount ?? 0,
+    filtered: plan?.filtered || {}, contextHash: plan?.contextHash, directiveHash: plan?.directiveHash,
+    promptHash: prompt ? createHash('sha256').update(prompt).digest('hex') : null,
+    skills, visualReview: 'unverified' };
 }
 
-// ============================================================
-// CLI 调试
-// ============================================================
-
-if (require.main === module) {
-  const testShots = [
-    {
-      description: 'aerial shot of alien desert planet, vast sand dunes extending in IMAX frame, Villeneuve style',
-      camera: 'aerial, helicopter, IMAX 1.90:1',
-      mood: 'epic, vast, destiny approaching',
-      lighting: 'golden hour, volumetric god rays'
-    },
-    {
-      description: '角色在雨夜的城市街头，手持跟拍',
-      camera: 'handheld, close follow',
-      mood: 'tense, lonely, noir atmosphere',
-      lighting: 'neon reflections on wet pavement'
-    },
-    {
-      description: '舞蹈场景，斯坦尼康环绕拍摄',
-      camera: 'steadicam, circular orbit',
-      mood: 'romantic, tender',
-      lighting: 'warm spotlight'
-    }
-  ];
-  
-  console.log('=== 技能路由测试 ===\n');
-  const result = routeAndEnhance(testShots, { dryRun: true });
-  console.log(JSON.stringify(result.report, null, 2));
+function recordSkillUsage(dir, runId, shots, approved) {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (!fs.lstatSync(dir).isDirectory()) throw new Error('SKILL_USAGE_DIR_INVALID');
+  const entry = { schema: 'camera-usage/v2', timestamp: new Date().toISOString(),
+    run_id: runId, promptApproved: approved === true, shots };
+  const flags = fs.constants.O_CREAT | fs.constants.O_APPEND | fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW;
+  const fd = fs.openSync(path.join(dir, 'skill-usage.jsonl'), flags, 0o600);
+  try {
+    if (!fs.fstatSync(fd).isFile()) throw new Error('SKILL_USAGE_FILE_INVALID');
+    fs.appendFileSync(fd, JSON.stringify(entry) + '\n');
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
-// ============================================================
+// The post-fusion path only reports what survived. Legacy data without a plan
+// remains unverified; no second decision is made, even after an explicit opt-out.
+function routeAndEnhance(shots) {
+  const details = shots.map(inspectSkillEvidence);
+  const enhancedShots = details.filter(row => row.status === 'passed').length;
+  const skillsUsed = [...new Set(details.flatMap(row => row.skills.filter(s => s.retained).map(s => s.file)))];
+  return { enhancedShots: shots, report: {
+    totalShots: shots.length, enhancedShots, skippedShots: shots.length - enhancedShots, skillsUsed, details,
+  } };
+}
+
 // 匹配引擎 2.0（Phase 2）：结构化双端标签 + 硬约束 + 多样性 + 回退链
 // 优先读编译索引 skills-index.json，缺失时回退旧 buildSkillIndex()（双轨）
 // ============================================================
@@ -794,6 +365,7 @@ function normalizeSkillEntry(s) {
  tier: s.tier || 'B',
  subjects: s.subjects || (triggers.subjects || ['any']),
  oneLiner: s.oneLiner || '',
+ techniques: s.techniques || [], beats: s.beats || [],
  blocks: s.blocks || null // B1 起携带结构化块（含 qc 质检清单）
  };
 }
@@ -809,16 +381,23 @@ function loadQuarantine() {
  const q = JSON.parse(fs.readFileSync(QUARANTINE_PATH, 'utf8'));
  (q.quarantine || []).forEach(f => _quarantine.add(f));
  }
- } catch (e) { /* 冷藏清单损坏不阻断主流程 */ }
+ } catch (e) { throw new Error('技能冷藏清单读取失败', { cause: e }); }
  return _quarantine;
 }
 const QUARANTINE = loadQuarantine();
 
+let cachedIndex;
 function loadCompiledIndex() {
  try {
  if (fs.existsSync(COMPILED_V2_PATH)) {
+ const stat = fs.statSync(COMPILED_V2_PATH);
+ const key = [stat.ino, stat.mtimeMs, stat.size].join(':');
+ if (cachedIndex?.key === key) return cachedIndex.rows;
  const data = JSON.parse(fs.readFileSync(COMPILED_V2_PATH, 'utf8'));
- if (Array.isArray(data.skills) && data.skills.length > 0) return data.skills.map(normalizeSkillEntry);
+ if (Array.isArray(data.skills) && data.skills.length > 0) {
+   cachedIndex = { key, rows: data.skills.map(normalizeSkillEntry) };
+   return cachedIndex.rows;
+ }
  }
  } catch (e) {
  console.warn(`[SkillRouter] 结构化编译产物读取失败，尝试旧索引: ${e.message}`);
@@ -898,90 +477,54 @@ const TYPE_ENTITY_PATTERNS = [
 ];
 
 function detectTypeByNarrative(desc) {
- for (const [t, re] of TYPE_ENTITY_PATTERNS) {
- if (re.test(desc)) return t;
- }
- return '';
+  const text = affirmativeSkillText(String(desc || ''));
+  for (const [type, re] of TYPE_ENTITY_PATTERNS) {
+    // English tokens must be complete: "warm sunset" contains neither war nor E.T.
+    const terms = re.source.split('|').map(t => t.trim());
+    if (terms.some(term => /^[a-z]/.test(term) ? new RegExp('\\b(?:' + term + ')\\b', 'i').test(text) : text.includes(term))) return type;
+  }
+  return Object.entries(TAXONOMY.type_alias).find(([name]) => text.includes(name))?.[1] || '';
 }
-
-// ============================================================
-// 【v2.4.0-A4】主体检测：演技技能只对"有脸的镜头"开火
-// 人化动物主体（企鹅/蝙蝠/异兽等）纳入演技适用范围——
-// Nirath 内容体系里它们是角色；空镜/物体镜一律不注入面部表演。
-// ============================================================
-const SUBJECT_PERSON_RE = /他|她|老人|男孩|女孩|男人|女人|儿童|孩子|工人|工头|乐队|牧民|地质学家|游客|列车长|司机|医生|护士|士兵|父亲|母亲|爸爸|妈妈|演员|角色|人物|主角|少女|少年|夫妇|兄弟|姐妹|老师|学生|小贩|婴儿|宝宝|爷爷|奶奶|面部|脸|眼|手|指|笑容|眼泪|企鹅|蝙蝠|骆驼|异兽|神兽|狼|鹰|马|犬|猫|熊|鹿|狐/;
-const SUBJECT_CLOSE_RE = /大特写|特写|近景|面部|微表情/;
-const SUBJECT_WIDE_RE = /远景|全景|大全景|航拍|空镜|俯拍/;
 
 function detectSubject(shot) {
- const text = `${shot.description || ''} ${shot.scene || ''} ${shot.action || ''} ${shot.character || ''} ${shot.角色 || ''}`;
- const hasPerson = SUBJECT_PERSON_RE.test(text) || !!shot.character || !!shot.portraits;
- const shotScale = SUBJECT_CLOSE_RE.test(text) ? 'close'
- : (SUBJECT_WIDE_RE.test(text) ? 'wide' : (hasPerson ? 'medium' : 'unknown'));
- return { hasPerson, shotScale };
+  return normalizeCinematicSkillShot(shot).subject;
 }
 
-// 【v2.4.0-A6】技能时间轴按镜头实际时长等比缩放：
-// 技能正文的时间码以约10秒弧长为基准（如 0-3秒/3-5秒/5-7秒/7-10秒），
-// 缩放后写入镜头时间轴，让技能节奏真正落到时长分配上。
-function scaleSkillTimeline(timelineText, durationSec) {
- if (!timelineText || !durationSec || durationSec <= 0) return timelineText || '';
- const segs = [];
- const re = /(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*秒([^，。,；;]*)/g;
- let m, maxEnd = 0;
- while ((m = re.exec(timelineText)) !== null) {
- segs.push({ a: parseFloat(m[1]), b: parseFloat(m[2]), desc: m[3].trim() });
- if (m[2] > maxEnd) maxEnd = parseFloat(m[2]);
- }
- if (segs.length === 0 || maxEnd <= 0) return timelineText;
- const k = durationSec / maxEnd;
- return segs.map(s => `${(s.a * k).toFixed(1)}-${(s.b * k).toFixed(1)}秒${s.desc}`).join('，');
+// Replace only time ranges. The text between ranges may contain commas,
+// parentheses, and internal duration constraints; keep it byte-for-byte.
+function scaleSkillTimeline(text, duration) {
+  if (!text || !Number.isFinite(duration) || duration <= 0) return text || '';
+  const range = /(\d+(?:\.\d+)?)\s*[-–—~至]\s*(\d+(?:\.\d+)?)\s*秒/g;
+  const max = Math.max(0, ...Array.from(text.matchAll(range), match => Number(match[2])));
+  if (!max) {
+    const markers = [...text.matchAll(/[前中后](\d+)%/g)];
+    if (markers.reduce((sum, m) => sum + Number(m[1]), 0) !== 100) return text;
+    let cursor = 0;
+    const seconds = n => String(Number((n * duration / 100).toFixed(3)));
+    return text.replace(/[前中后](\d+)%/g, (label, part) => {
+      const start = cursor;
+      cursor += Number(part);
+      return label + '（' + seconds(start) + '-' + seconds(cursor) + '秒）';
+    });
+  }
+  const seconds = n => String(Number((Number(n) * duration / max).toFixed(3)));
+  return text.replace(range, (_, a, b) => seconds(a) + '-' + seconds(b) + '秒');
 }
 
-/** shot 侧结构化元数据（不再靠正则猜） */
-function normalizeShotMeta(shot, opts = {}) {
- const rawMood = String(shot.mood || shot.emotion || shot.emotional_target?.emotion || '').toLowerCase().trim();
- const rawCam = String(shot.camera?.movement || shot.cameraString || shot.cameraMovement || '').toLowerCase();
- let cameraMode = 'any';
- for (const [alias, mode] of Object.entries(TAXONOMY.camera_alias)) {
- if (rawCam && rawCam.includes(alias.toLowerCase())) { cameraMode = mode; break; }
- }
- // 【v2.3.2】场景描述参与识别（此前仅 mood 单字段，大量镜头元数据被浪费）
- const desc = String(shot.description || shot.scene || shot.sceneDesc || shot.prompt || '');
- // 【v2.3.3-A1】类型三级链：结构化 genre 字段 → 全片先验 → 叙事实体词 → 元关键词 → drama
- let type = toSkillType(shot.genre || shot.题材 || (shot.fields && shot.fields.genre) || '');
- if (!type && opts.filmGenre) type = toSkillType(opts.filmGenre);
- if (!type) type = detectTypeByNarrative(desc);
- if (!type) {
- if (/科幻|alien|space|planet|starship|robot/i.test(desc)) type = 'sci-fi';
- else if (/战争|battle|army|soldier|war/i.test(desc)) type = 'war';
- else if (/恐怖|horror|monster/i.test(desc)) type = 'horror';
- else if (/喜剧|comedy|funny|laugh/i.test(desc)) type = 'comedy';
- else if (/悬疑|suspense|mystery/i.test(desc)) type = 'suspense';
- else if (/惊悚|thriller/i.test(desc)) type = 'thriller';
- else if (/动作片|动作戏|动作场面|^动作|，动作，|追逐|追车|打斗|搏斗|爆炸|枪战|飞车|action|chase|gunfight|explosion/i.test(desc)) type = 'action';
- else if (/微表情|面部特写|表情特写|大特写/.test(desc)) type = 'micro-expression';
- else if (/独处|独居|孤身|独自一人|solitude/i.test(desc)) type = 'loneliness';
- else if (/纪录|纪实|documentary/i.test(desc)) type = 'documentary';
- else if (/奇幻|神话|神兽|异兽|fantasy/i.test(desc)) type = 'fantasy';
- }
- if (!type) type = 'drama';
- // 【v2.3.2】情绪归一：alias 命中 → 技能情绪标签直通扫描（mood 优先、desc 其次）→ 原文兜底 → canonical 归一
- let emotion = TAXONOMY.emotion_alias[rawMood] || '';
- if (!emotion) {
- const moodText = String(shot.mood || shot.emotion || shot.emotional_target?.emotion || '');
- for (const [zh, en] of buildEmotionScanEntries()) {
- if (zh && moodText.includes(zh)) { emotion = en; break; }
- }
- if (!emotion) {
- for (const [zh, en] of buildEmotionScanEntries()) {
- if (zh && desc.includes(zh)) { emotion = en; break; }
- }
- }
- }
- if (!emotion) emotion = rawMood || '';
- emotion = canonEmotion(emotion);
- // 【v2.3.3-A2】导演三级链：镜头显式指定 → 全片蓝图选定（一部片一位导演）
+function normalizeShotMeta(source, opts = {}) {
+ const normalized = normalizeCinematicSkillShot(source);
+ const shot = normalized.shot;
+ const desc = shot.description;
+ const rawCam = shot.cameraMovement;
+ const camera = cameraIntent(rawCam, shot.cinematicCues);
+ const cameraMode = camera.direction || camera.support || camera.purpose || 'any';
+ const rawMood = shot.mood.toLowerCase().trim();
+ const emotions = emotionsOf(rawMood, desc);
+ const emotion = emotions[0] || '';
+ const type = toSkillType(shot.genre || shot.题材 || shot.fields?.genre) || toSkillType(opts.filmGenre) || detectTypeByNarrative(desc) || 'drama';
+
+
+// 【v2.3.3-A2】导演三级链：镜头显式指定 → 全片蓝图选定（一部片一位导演）
  // → 描述检测（旧行为）；记录来源供遥测与一致性审计
  let director = '', directorSource = 'none';
  if (shot.director) {
@@ -1007,7 +550,7 @@ function normalizeShotMeta(shot, opts = {}) {
  cameraMode,
  director,
  directorSource,
- subject: detectSubject(shot), // 【v2.4.0-A4】主体/景别，供演技技能门控与剂量分级
+ subject: normalized.subject, camera, action: affirmativeSkillText(String(shot.fields?.action || shot.action || '')), rawCamera: rawCam, rawMood, emotions, cues: shot.cinematicCues, visible: shot.visibleCues, // 【v2.4.0-A4】主体/景别，供演技技能门控与剂量分级
  intensity: shot._creativeIntensity || null
  };
 }
@@ -1065,7 +608,7 @@ function assignFilmDirector(blueprint = {}) {
  return { director: FILM_DIRECTOR_TABLE[g], source: 'genre:' + g };
  }
  // 3. 剧情片 → 按情绪基调细分
- const mood = String(blueprint.mood || blueprint.tone || blueprint.description || blueprint.title || '');
+ const mood = affirmativeSkillText(String(blueprint.mood || blueprint.tone || ''));
  for (const [re, d] of DRAMA_MOOD_DIRECTOR) {
  if (re.test(mood)) return { director: d, source: 'mood' };
  }
@@ -1073,137 +616,105 @@ function assignFilmDirector(blueprint = {}) {
  return { director: '斯皮尔伯格', source: 'default' };
 }
 
-function matchSkillsV2(shotMeta, opts = {}) {
- const { limit = 2, minScore = 5, usedSkillRatio = {} } = opts;
- const skills = loadCompiledIndex();
-
- const scored = [];
- for (const skill of skills) {
- let score = 0;
- const reasons = [];
-
- // 硬约束：运镜冲突直接排除（配回退链，见函数尾）
- const shotCam = shotMeta.cameraMode || 'any';
- const skillCams = skill.camera_modes.length ? skill.camera_modes : ['any'];
- const conflict = (TAXONOMY.camera_conflicts[shotCam] || []).some(c => skillCams.includes(c));
- if (conflict && !skillCams.includes('any')) {
- scored.push({ skill, score: -999, excluded: 'camera-conflict' });
- continue;
- }
-
- // 【v2.4.0-A4】主体门控：无人物主体的镜头不注入演技技能
- // （"无声落泪的面部图谱"不该注入拍乐器滑行的空镜）
- if (skill.domain === 'acting' && shotMeta.subject && !shotMeta.subject.hasPerson) {
- scored.push({ skill, score: -999, excluded: 'no-person-subject' });
- continue;
- }
-
- // 【v2.4.0-B4】冷藏技能默认排除（遥测连续零开火技能进入冷藏区）
- if (QUARANTINE.has(skill.file)) {
- scored.push({ skill, score: -998, excluded: 'quarantine' });
- continue;
- }
-
- // 情绪匹配（主信号）
- if (shotMeta.emotion && skill.emotions.includes(shotMeta.emotion)) { score += 30; reasons.push('emotion'); }
- // 类型匹配
- if (shotMeta.type && skill.type === shotMeta.type) { score += 10; reasons.push('type'); }
- // 跨域补偿：acting 技能适配所有类型
- if (skill.domain === 'acting' && shotMeta.emotion && skill.emotions.includes(shotMeta.emotion)) { score += 12; reasons.push('acting-cross-domain'); }
- // 运镜兼容加分
- if (shotCam !== 'any' && skillCams.includes(shotCam)) { score += 8; reasons.push('camera'); }
- // 导演亲和
- if (shotMeta.director && skill.director === shotMeta.director) { score += 15; reasons.push('director'); }
- // 创意档位（v2.4.0 修复：强度 0-1 浮点归一为 L0-L5 档位再比较，
- // 旧实现 'L0.92' 字符串比较恒不命中，该通道形同虚设）
- if (shotMeta.intensity != null && skill.intensity_range) {
- const [lo, hi] = skill.intensity_range;
- const lv = 'L' + Math.max(0, Math.min(5, Math.round(Number(shotMeta.intensity) * 5)));
- if (lv >= lo && lv <= hi) { score += 5; reasons.push('intensity'); }
- }
- // 【v2.4.0-B1】质量分级微调：S 级优先进、C 级（可疑组合/待重构）靠后
- if (skill.tier === 'S') score += 3;
- else if (skill.tier === 'C') score -= 3;
- // 多样性惩罚：本 run 内已被 >1/3 镜头使用的技能降权
- const ratio = usedSkillRatio[skill.file] || 0;
- if (ratio > 0.34) score -= 12;
-
- scored.push({ skill, score, reasons });
- }
-
- let top = scored.filter(s => s.score >= minScore && !s.excluded)
- .sort((a, b) => b.score - a.score).slice(0, limit);
- // 回退链：硬约束杀光时，放宽运镜约束取情绪最高分并标记 fallback
- if (top.length === 0) {
- const relaxed = scored.filter(s => s.reasons?.includes('emotion') && s.score > -999)
- .sort((a, b) => b.score - a.score).slice(0, 1);
- relaxed.forEach(r => { r.fallback = true; r.score = Math.max(r.score, minScore); });
- top = relaxed;
- }
- return top;
+function matchSkillsV2(meta, opts = {}) {
+  const { limit = 2, minScore = 5, usedSkillRatio = {}, filtered = {} } = opts;
+  const scored = [];
+  const reject = reason => { filtered[reason] = (filtered[reason] || 0) + 1; };
+  for (const skill of loadCompiledIndex()) {
+    if (QUARANTINE.has(skill.file)) { reject('quarantine'); continue; }
+    if (!skill.techniques?.length || !skill.beats?.length || !skill.blocks?.timeline) { reject('missing-source'); continue; }
+    const acting = skill.domain === 'acting';
+    if (acting && !meta.subject?.faceVisible) { reject('face-not-visible'); continue; }
+    const emotional = skill.emotions.some(e => (meta.emotions || [meta.emotion]).includes(e));
+    if (acting && !emotional) { reject('emotion'); continue; }
+    const adaptation = adaptTechnique(skill, meta, opts.motionOnly === true);
+    if (!adaptation) { reject('no-compatible-technique'); continue; }
+    const exact = adaptation.exactMode;
+    const transfer = !acting && adaptation.kind !== 'camera';
+    const sameType = meta.type === skill.type;
+    // Transfer discrete physical observations, not the original genre, cast,
+    // emotional direction or camera. A camera-only match still needs context.
+    if (!transfer && !emotional && !(sameType && exact && !meta.rawMood)) { reject('emotion'); continue; }
+    if (adaptation.kind === 'camera' && !exact && !emotional) { reject('rig'); continue; }
+    if (transfer && adaptation.kind !== 'geometry' && !sameType && !emotional && skill.type !== 'documentary' && adaptation.weight < 18) {
+      reject('genre'); continue;
+    }
+    const reasons = ['technique:' + adaptation.kind];
+    let score = adaptation.weight;
+    if (emotional) {
+      score += skill.emotions.includes(meta.emotion) ? 12 : 6;
+      reasons.push('emotion');
+    }
+    if (exact || ['camera', 'geometry'].includes(adaptation.kind)) { score += 5; reasons.push('camera'); }
+    if (sameType) { score += 7; reasons.push('type'); }
+    if (transfer) reasons.push('transfer');
+    if (acting) { score += 14; reasons.push('face-visible'); }
+    if (meta.director && skill.director === meta.director) { score += 3; reasons.push('director'); }
+    if (meta.intensity != null && skill.intensity_range) {
+      const [lo, hi] = skill.intensity_range;
+      const level = 'L' + Math.max(0, Math.min(5, Math.round(Number(meta.intensity) * 5)));
+      if (level >= lo && level <= hi) { score += 2; reasons.push('intensity'); }
+    }
+    if ((usedSkillRatio[skill.file] || 0) > 0.34) score -= 5;
+    if (score < minScore) { reject('threshold'); continue; }
+    scored.push({ skill, score, reasons, adaptation });
+  }
+  const unique = new Set();
+  return scored.sort((a, b) => b.score - a.score).filter(candidate => {
+    if (opts.includeAlternatives) return true;
+    const key = candidate.adaptation.kind === 'geometry' ? 'camera' : candidate.adaptation.kind;
+    if (unique.has(key)) { reject('duplicate-action'); return false; }
+    unique.add(key);
+    return true;
+  }).slice(0, limit);
 }
 
-// 【v2.3.3-A3】按完整条目截取：bullet 要么整条保留，要么整条舍弃，
-// 杜绝旧实现 slice(0,120) 把指令砍在句子中间（"插入特"/"- 配"）
-function takeCompleteItems(text, budget) {
- if (!text) return '';
- const items = text.split(/\n(?=\s*(?:\*\*|[-•]))/).map(s => s.trim()).filter(Boolean);
- const picked = [];
- let used = 0;
- for (const it of items) {
- if (used + it.length > budget && picked.length > 0) break;
- picked.push(it);
- used += it.length + 1;
- if (used >= budget) break;
- }
- return picked.join('\n');
+function beatBoundaries(beats, duration) {
+  const numeric = Number.isFinite(duration) && duration > 0;
+  const at = ratio => Number((ratio * (numeric ? duration : 100)).toFixed(3)) + (numeric ? '秒' : '%');
+  return beats.map(({ start, end }) => at(start) + '至' + at(end)).join(' → ');
 }
 
-/** 技能上下文文本构建：供 PromptFusion 生成前注入（L3 主通道） */
-function buildSkillContextText(matched, opts = {}) {
- const { shotScale = 'unknown', duration = 0 } = opts;
- // 【v2.3.3-A3】主辅剂量分级：主技能全量、辅技能半量（主/辅语义与总分控兼顾）
- const BUDGETS = [
- { shot: 500, emotion: 350, forbidden: 400 }, // 主技能
- { shot: 300, emotion: 200, forbidden: 250 } // 辅技能
- ];
- const parts = [];
- let idx = 0;
- for (const m of matched) {
- const skillPath = path.join(SKILL_LIB_ROOT, m.skill.file);
- const enh = extractSkillEnhancement(skillPath);
- if (!enh) continue;
- let budget = BUDGETS[Math.min(idx, BUDGETS.length - 1)];
- idx++;
- // 【v2.4.0-A4】剂量分级：远景里的演技技能降半量（脸都看不清，不给特写级指导）
- if (m.skill && m.skill.domain === 'acting' && shotScale === 'wide') {
- budget = BUDGETS[BUDGETS.length - 1];
- }
- // 【v2.3.3-A3】标签带文件名：两个不同技能不再共用同一归一化标签（撞车修复）
- const role = idx === 1 ? '主' : '辅';
- const tag = `${m.skill.file}（${m.skill.type}/${m.skill.director || '通用'}/${m.skill.emotions.join('/')}${m.fallback ? '，回退匹配' : ''}）`;
- const block = [`◆ 技能「${tag}」（${role}，匹配分 ${m.score}）`];
- if (enh.shotBlock) block.push(`镜头手法:\n${takeCompleteItems(enh.shotBlock, budget.shot)}`);
- if (enh.emotionBlock) block.push(`情绪设计:\n${takeCompleteItems(enh.emotionBlock, budget.emotion)}`);
- // 【v2.4.0-A6】时间轴按镜头实际时长缩放后入链：技能节奏正式落到时长分配
- const tlLine = (enh.promptBlock || '').split('\n').find(l => /时间轴/.test(l));
- if (tlLine) {
- let tl = tlLine.replace(/^\s*\*\*时间轴分配\*\*[:：]\s*/, '').trim();
- if (duration > 0) tl = scaleSkillTimeline(tl, duration);
- if (tl && tl.length <= 260) block.push(`时间轴: ${tl}`);
- }
- if (enh.forbiddenBlock) block.push(`禁止词:\n${takeCompleteItems(enh.forbiddenBlock, budget.forbidden)}`);
- parts.push(block.join('\n'));
- }
- // 单镜头技能上下文总长封顶 1800 字符（主技能约800 + 辅技能约800 均可整块保留）
- const out = [];
- let total = 0;
- for (const part of parts) {
- if (total + part.length > 1800 && out.length > 0) break;
- out.push(part);
- total += part.length + 2;
- }
- return out.join('\n\n');
+function buildSkillContextText(matches, opts = {}) {
+  const segments = [];
+  const budget = Math.min(1800, opts.budget ?? 1800);
+  const perCard = Math.floor((budget - 2 * Math.max(matches.length - 1, 0)) / Math.max(matches.length, 1));
+  for (const [index, match] of matches.entries()) {
+    // Unadapted invocations are used for library inspection. Production
+    // receives only the adapted action and proportional rhythm; no role-play,
+    // foreign subjects, examples or card-specific props leak through.
+    const skill = match.skill;
+    const card = skill.blocks ? skill : loadCompiledIndex().find(row => row.file === skill.file);
+    if (!card?.blocks?.shot?.length || !card.blocks.timeline || !card.beats?.length) return '';
+    const role = (opts.roleIndex ?? 0) + index === 0 ? '主' : '辅';
+    const lines = match.adaptation ? ['◆ 摄影动作（' + role + '）'] : ['◆ 技能「' + skill.file + '」（' + role + '，匹配分 ' + match.score + '）'];
+    if (match.adaptation) {
+      const rhythm = role === '主' ? match.adaptation.rhythm || '' : '';
+      lines.push('镜头手法:', match.adaptation.instruction + rhythm,
+        '时间轴: ' + beatBoundaries(card.beats, opts.duration) + '。仅借用各段节奏，已定时间点和动作优先。');
+    } else {
+      const timeline = scaleSkillTimeline(card.blocks.timeline, opts.duration);
+      const prefix = '镜头手法:\n';
+      const tail = '时间轴: ' + timeline;
+      const first = card.blocks.shot[0];
+      const required = [lines[0], prefix + first, tail];
+      const terms = [];
+      for (const term of card.blocks.forbidden) {
+        const row = '禁止词:\n' + [...terms, term].join('、');
+        if ([...required, row].join('\n').length > perCard) break;
+        terms.push(term);
+      }
+      if (!terms.length || !first) return '';
+      lines.push(prefix + first, tail, '禁止词:\n' + terms.join('、'));
+      for (const technique of card.blocks.shot.slice(1)) {
+        if ([...lines, technique].join('\n').length > perCard) break;
+        lines.splice(lines.length - 2, 0, technique);
+      }
+    }
+    if (lines.join('\n').length > perCard) return '';
+    segments.push(lines.join('\n'));
+  }
+  return segments.join('\n\n');
 }
 
 /**
@@ -1231,6 +742,10 @@ function routeAndEnhanceV2(shots, opts = {}) {
  const useCount = {};
  for (const shot of shots) {
  // 【v2.3.3】导演/类型三级链接入：assignedDirector 来自蓝图选定，filmGenre 为全片类型先验
+ if (shot._workloomSkillPlan) {
+   plan.set(shot.shotId ?? shot.shot_id, shot._workloomSkillPlan);
+   continue;
+ }
  const meta = normalizeShotMeta(shot, { assignedDirector, filmGenre });
  const ratio = {};
  const total = Math.max(shots.length, 1);
@@ -1244,7 +759,7 @@ function routeAndEnhanceV2(shots, opts = {}) {
  director: meta.director,
  directorSource: meta.directorSource,
  subject: meta.subject,
- matched: matched.map(m => ({ file: m.skill.file, score: m.score, fallback: !!m.fallback, reasons: m.reasons || [], domain: m.skill.domain || 'cinematography' })),
+ matched: matched.map(m => ({ file: m.skill.file, skill_id: m.skill.skill_id, score: m.score, fallback: !!m.fallback, reasons: m.reasons || [], domain: m.skill.domain || 'cinematography' })),
  contextText: buildSkillContextText(matched, { shotScale: meta.subject.shotScale, duration: shot.duration || 0 })
  });
  }
@@ -1260,7 +775,7 @@ function routeAndEnhanceV2(shots, opts = {}) {
 
 function buildSkillSelectionPrompt(shot, meta, candidates) {
  const roster = candidates.map((c, i) =>
- `${i + 1}. ${c.skill.file}｜类型=${c.skill.type}｜导演=${c.skill.director || '通用'}｜情绪=${(c.skill.emotions || []).join('/')}\n 简介: ${c.skill.oneLiner || '（无）'}`
+ `${i + 1}. ${c.skill.file}｜类型=${c.skill.type}｜导演=${c.skill.director || '通用'}｜情绪=${(c.skill.emotions || []).join('/')}\n 可用手法: ${c.adaptation?.instruction || c.skill.oneLiner || '（无）'}`
  ).join('\n');
  return `你是电影摄影指导。为下面这个镜头从候选技能中精选最多 2 个最合适的电影技能。
 
@@ -1283,7 +798,7 @@ function parseLLMPicks(llmResult, candidates) {
  const m = llmResult.match(/\{[\s\S]*\}/);
  try { obj = m ? JSON.parse(m[0]) : null; } catch (e) { obj = null; }
  }
- if (!obj || !Array.isArray(obj.picks)) return [];
+ if (!obj || !Array.isArray(obj.picks)) throw new Error('技能精选缺 picks 数组');
  return obj.picks
  .filter(p => p && files.has(p.file))
  .map(p => ({ file: p.file, reason: String(p.reason || '').slice(0, 120) }));
@@ -1294,6 +809,10 @@ async function routeAndEnhanceV3(shots, opts = {}) {
  const plan = new Map();
  const useCount = {};
  for (const shot of shots) {
+ if (shot._workloomSkillPlan) {
+   plan.set(shot.shotId ?? shot.shot_id, shot._workloomSkillPlan);
+   continue;
+ }
  const meta = normalizeShotMeta(shot, { assignedDirector, filmGenre });
  const ratio = {};
  const total = Math.max(shots.length, 1);
@@ -1307,7 +826,7 @@ async function routeAndEnhanceV3(shots, opts = {}) {
  try {
  const llmResult = await llmCaller(buildSkillSelectionPrompt(shot, meta, ranked));
  const picks = parseLLMPicks(llmResult, ranked);
- if (picks.length > 0) {
+ if (Array.isArray(picks)) {
  matched = picks.slice(0, maxSkillsPerShot).map(p => {
  const src = ranked.find(r => r.skill.file === p.file);
  return { ...src, llmReason: p.reason };
@@ -1327,7 +846,7 @@ async function routeAndEnhanceV3(shots, opts = {}) {
  directorSource: meta.directorSource,
  subject: meta.subject,
  router,
- matched: matched.map(m => ({ file: m.skill.file, score: m.score, fallback: !!m.fallback, reasons: m.reasons || [], domain: m.skill.domain || 'cinematography', llmReason: m.llmReason || null })),
+ matched: matched.map(m => ({ file: m.skill.file, skill_id: m.skill.skill_id, score: m.score, fallback: !!m.fallback, reasons: m.reasons || [], domain: m.skill.domain || 'cinematography', llmReason: m.llmReason || null })),
  contextText: buildSkillContextText(matched, { shotScale: meta.subject.shotScale, duration: shot.duration || 0 })
  });
  }
@@ -1352,12 +871,13 @@ function checkSkillCompliance(text, qcEntry) {
  const violations = [];
  for (const f of (qcEntry.forbidden || [])) {
  const term = String(f).split(/[：:]/)[0].trim();
- if (term && term.length >= 2 && /[一-龥a-zA-Z]/.test(term) && text.includes(term)) violations.push(term);
+ if (term && term.length >= 2 && /[一-龥a-zA-Z]/.test(term) && affirmativeSkillText(text).includes(term)) violations.push(term);
  }
  return violations;
 }
 
 module.exports = {
+  inspectSkillEvidence, recordSkillUsage,
   buildSkillIndex,
   extractShotMetadata,
   matchSkills,

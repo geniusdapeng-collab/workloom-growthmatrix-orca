@@ -412,6 +412,15 @@ export async function routeVideoPipeline(input: RouteInput, options: RouteOption
     );
   }
 
+  // A named work plus its literary form is strong evidence even when the
+  // task wrapper says "test". Do not take priority over sales or narration.
+  if (!product && !verdict.marketingScore && !verdict.explainerScore
+    && /《[^》\n]{1,90}》/u.test(text) && /古诗|唐诗|宋词|诗词|诗歌|散文|寓言|童话|民间传说|乐府|元曲/u.test(text)
+    && !/(?:不要|不拍|不做|别用|排除|不是)[^。；\n]{0,15}《/u.test(text)) {
+    signals.narrative.push("具名文学作品");
+    return finish("narrative", 0.85, "rule", "按具名文学作品进行影像创作", signals);
+  }
+
   const top = Math.max(verdict.marketingScore, verdict.narrativeScore);
   const margin = Math.abs(verdict.marketingScore - verdict.narrativeScore);
   const decisive = top >= DECISIVE_MIN_SCORE && margin >= DECISIVE_MARGIN;
@@ -448,6 +457,7 @@ export async function routeVideoPipeline(input: RouteInput, options: RouteOption
       if (parsed && parsed.route !== "clarify" && parsed.confidence >= 0.7) {
         const kind = parsed.route;
         if (kind === "marketing") signals.marketing.push("模型仲裁");
+        else if (kind === "explainer") signals.explainer.push("模型仲裁");
         else signals.narrative.push("模型仲裁");
         const chosenProduct = product ?? parsed.product;
         return finish(kind, parsed.confidence, "llm", parsed.rationale, signals, chosenProduct);
@@ -552,13 +562,13 @@ export function applyRouteToMetadata(
     return next;
   }
 
-  if (decision.route === "narrative") {
+  if (decision.route === "narrative" || decision.route === "explainer") {
     delete next.dataMining;
     delete brief.product;
     delete brief.products;
     if (Object.keys(brief).length > 0) next.brief = brief;
     else delete next.brief;
-    next.pipelineRoute = { kind: "narrative", via: decision.via, confidence: decision.confidence };
+    next.pipelineRoute = { kind: decision.route, via: decision.via, confidence: decision.confidence };
     return next;
   }
 
@@ -572,7 +582,7 @@ export function describeRouteDecision(decision: VideoRouteDecision): string {
   if (decision.route === "clarify") {
     return `管线待澄清（缺 ${decision.clarify?.missing.join("/")}）：${decision.rationale}`;
   }
-  const label = decision.route === "marketing" ? "营销片管线（含商品情报档案）" : "叙事片管线（通用）";
+  const label = decision.route === "marketing" ? "营销片管线（含商品情报档案）" : decision.route === "explainer" ? "口播解说片管线" : "叙事片管线（通用）";
   return `走${label}（via=${decision.via}，置信度 ${decision.confidence}）：${decision.rationale}`;
 }
 

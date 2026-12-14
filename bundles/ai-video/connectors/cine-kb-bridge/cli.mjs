@@ -4,7 +4,7 @@
  *
  * 用法：
  *   cine-kb-cli health   [--dir <知识库目录>]
- *   cine-kb-cli index    [--dir ...] [--json]                 # 19 个主题 + 缺篇报告
+ *   cine-kb-cli index    [--dir ...] [--json]                 # 20 个主题 + 缺篇报告
  *   cine-kb-cli search   --text "雨夜 孤独 人像" [--top 5]      # 意图检索（返回可直接写进提示词的词组）
  *   cine-kb-cli aperture --shot shot.json | --text "..."       # 按场景推荐光圈档 + 画面语言
  *   cine-kb-cli recipe   --emotion 孤独                         # NARR-001 情绪配方（联合检索建议）
@@ -16,12 +16,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 import {
   enrichShotCard, kbStatus, loadKb, recommendAperture, selectEntries
 } from "./core.mjs";
 
-const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../../..");
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const DEFAULT_KB = path.resolve(REPO_ROOT, "bundles/ai-video/library/cinematography-kb");
 
 function parseArgs(argv) {
